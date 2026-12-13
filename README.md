@@ -1,134 +1,1123 @@
-# 2048 · 手势控制版
+# 跳一跳 🎮
 
-一个**单文件、零依赖**的 2048 小游戏。打开 `2048_hand.html` 就能玩，除键盘方向键和手机滑动外，还可以**打开摄像头用手掌挥手控制方块移动**。
+用原生 HTML + Canvas 写的「跳一跳」小游戏，**单文件、零依赖、离线可玩**，桌面和手机都能跑。
 
-整个项目只有一个 24KB 的 HTML 文件，HTML / CSS / JavaScript 全部内联，没有构建步骤、没有 npm、没有 CDN 请求，断网也能运行。
+**在线直接玩：<https://9178-lgtm.github.io/One-piece/>**（GitHub Pages 从仓库根目录发布，手机也能开）
 
-## 在线演示
+## 玩法
 
-- 落地页：<https://9178-lgtm.github.io/One-piece/>
-- 直接开玩：<https://9178-lgtm.github.io/One-piece/play.html>
+- 按住 `空格` 蓄力，松开起跳，蓄得越久跳得越远
+- 落到下一个方块 **+1 分**；落在方块正中心额外 **+1 分**（弹出「完美 +2」）
+- 跳得太近或太远都会掉下去，游戏结束
+- 触屏：按住屏幕蓄力，松开起跳
+- `R` 重开，`M` 静音
 
-> 页面由 GitHub Pages 从 `main` 分支的 `/docs` 目录发布。手势功能依赖 `getUserMedia`，请通过上面的 HTTPS 地址访问，直接双击本地文件时浏览器通常会拒绝摄像头权限。
+## 怎么运行
 
-## 功能特性
+仓库根目录的 [index.html](./index.html) 就是游戏本体，下载下来双击即可运行；也可以把下面的代码另存为 `jump-jump.html`，效果完全一样。
 
-- **经典 4×4 规则**：相同数字碰撞合并，每次有效移动后随机生成一个新方块（90% 为 2，10% 为 4）。
-- **三种操作方式**：方向键 / `W` `A` `S` `D`、在棋盘上滑动（触屏与触控板）、摄像头手势挥手。
-- **一步撤销**：每次有效移动前保存快照，可回退一步；无效移动不会覆盖快照。
-- **最高分持久化**：通过 `localStorage`（键名 `best2048`）保存最高分，刷新与重开都不会丢失。
-- **达成 2048 后可继续**：弹出"🎉 达成 2048"提示，可选择继续挑战更大数字；超过 2048 的方块使用紫色渐变高亮样式。
-- **结束判定与补救**：无空格且四邻无相同数字时弹出"游戏结束"，可直接"撤销一步"救回。
-- **自适应布局**：棋盘尺寸、间距、字号按容器宽度实时计算，窗口缩放与横竖屏切换会重新测量并重排。
-- **手势面板可视化状态**：显示摄像头预览（镜像）、状态指示灯与识别结果，例如"识别中 · 手掌已就位""已识别：向左"。
-- **深色界面**：原生 CSS 绘制，无图片资源、无外部字体。
+## 实现要点
 
-## 玩法说明
+- **等距 2.5D 投影**：世界坐标 `(x, y, z)` 按 30° 等距投影到屏幕，方块用顶/左/右三个面拼出体积感
+- **蓄力物理**：蓄满 1.05 秒，跳跃距离随蓄力线性增长，飞行沿正弦抛物线
+- **落点判定**：按方块半面为容差，中心 0.1 倍边长为「完美」
+- **相机**：始终对准「当前方块 + 下一个方块」的中点缓动跟随，旧方块按深度淡出
+- **难度曲线**：分数越高，方块间距上限从 1.86 倍边长涨到 2.28 倍
+- **反馈**：蓄力压扁 + 脚下光环 + 力度条，落地回弹、完美命中粒子、镜头轻微震动
+- **音效**：WebAudio 实时合成，无任何音频文件
+- **存档**：最高分写入 localStorage
 
-1. 打开页面即自动开始，棋盘上有两个初始方块。
-2. 用方向键、`W` `A` `S` `D`、手指滑动或手掌挥手，让所有方块朝同一方向移动。
-3. 两个**数值相同**的方块相撞会合并成一个，并累加对应的分数（例如合并出 8 得 8 分）。
-4. 每次有效移动后会在随机空位生成一个新方块；某方向无法产生任何位移时该次操作视为无效。
-5. 目标是合成 **2048**；达成后可继续合成更大的数字。
-6. 棋盘填满且上下左右都无法合并时游戏结束，可点击"撤销一步"回到上一步，或"再来一局"重新开始。
+## 完整代码
 
-## 手势控制
+```html<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>跳一跳</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #dce8f6; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    color: #2c3950;
+  }
+  #game { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
 
-### 使用方法
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding-top: max(18px, env(safe-area-inset-top));
+    text-align: center; pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  #score {
+    font-size: clamp(48px, 9vw, 72px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1px;
+    color: #33415c;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 0 rgba(255,255,255,.7), 0 10px 24px rgba(70,100,150,.18);
+    transition: transform .12s cubic-bezier(.2,1.6,.5,1);
+  }
+  #score.bump { transform: scale(1.16); }
+  #best {
+    margin-top: 8px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #8494ae;
+    font-variant-numeric: tabular-nums;
+  }
+  body.ui-hidden #hud { opacity: 0; }
 
-1. 点击工具栏中的「手势控制：关」，按钮变为「手势控制：开」并出现摄像头面板。
-2. 在浏览器弹窗中允许摄像头权限，等待状态变为"请将手掌放入画面中"。
-3. 把手掌放入画面（约保持半米距离），**朝左 / 右 / 上 / 下快速挥动**，方块即朝该方向移动。
-4. 识别成功后状态行会显示"已识别：向左"等提示；两次识别之间有约 0.65 秒冷却，避免误触连续触发。
-5. 再次点击按钮即可关闭手势，摄像头轨道会被立即停止。
+  /* ---------- footer ---------- */
+  #footer {
+    position: fixed; left: 0; right: 0; z-index: 20;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    padding: 0 22px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: #8a9ab4; letter-spacing: .5px;
+    pointer-events: none;
+  }
+  #footer kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,.85);
+    border: 1px solid rgba(130,150,180,.35);
+    box-shadow: 0 1px 0 rgba(130,150,180,.25);
+    font-family: inherit; font-size: 11px; color: #5b6b86;
+  }
+  #muteBtn {
+    pointer-events: auto;
+    cursor: pointer;
+    font-size: 17px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    background: rgba(255,255,255,.6);
+    border: 1px solid rgba(130,150,180,.25);
+    filter: grayscale(0);
+    transition: transform .15s, background .15s;
+  }
+  #muteBtn:hover { background: #fff; transform: translateY(-1px); }
+  #muteBtn.off { opacity: .45; }
 
-### 实现方式
+  /* ---------- overlay ---------- */
+  #overlay {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(224, 236, 249, .34);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s ease;
+  }
+  #overlay.show { opacity: 1; pointer-events: auto; }
 
-摄像头画面以约 640×480 采集，再缩放绘制到 160×120 的离屏 canvas 上分析（约 20fps，每 45ms 一帧）：
+  .panel {
+    text-align: center;
+    padding: clamp(28px, 6vw, 40px) clamp(26px, 7vw, 56px) clamp(24px, 5vw, 34px);
+    max-width: min(86vw, 520px);
+    border-radius: 30px;
+    background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.68));
+    border: 1px solid rgba(255,255,255,.95);
+    box-shadow: 0 24px 60px rgba(48, 78, 130, .18), inset 0 2px 0 rgba(255,255,255,.9);
+    transform: translateY(10px) scale(.97);
+    transition: transform .35s cubic-bezier(.2,1.2,.4,1);
+  }
+  #overlay.show .panel { transform: translateY(0) scale(1); }
 
-- **肤色筛选**：用 RGB 经验规则挑出可能是皮肤的像素，统计占比判断手掌是否在画面中；
-- **运动检测**：与上一帧的灰度图做差分，差值超过 18 的像素质心即当前运动中心；
-- **轨迹判定**：把运动中心归一化坐标写入 450ms 滑动窗口，比较首尾样本；主方向位移 ≥0.14 且至少是次方向的 1.25 倍时判定为一次挥手方向。
+  .title {
+    font-size: clamp(34px, 6vw, 46px);
+    font-weight: 800;
+    letter-spacing: 10px;
+    text-indent: 10px;
+    color: #31405c;
+    text-shadow: 0 3px 0 rgba(255,255,255,.8);
+  }
+  .big {
+    font-size: clamp(46px, 9vw, 64px);
+    font-weight: 800;
+    color: #ef7b52;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    margin: 6px 0 2px;
+  }
+  .desc { margin-top: 18px; font-size: 15px; color: #5a6b88; line-height: 1.9; }
+  .desc kbd {
+    display: inline-block; padding: 2px 8px; margin: 0 2px;
+    border-radius: 6px; background: #eef4fc;
+    border: 1px solid rgba(130,150,180,.4);
+    box-shadow: 0 2px 0 rgba(130,150,180,.24);
+    font-family: inherit; font-size: 13px; color: #41506b;
+  }
+  .sub { margin-top: 10px; font-size: 12.5px; color: #8494ae; letter-spacing: .4px; }
+  .main {
+    margin-top: 26px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #7c8ca8;
+    animation: breathe 1.9s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .45; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
 
-画面只在本地 canvas 中处理，不会上传到任何服务器。
+<div id="hud">
+  <div id="score">0</div>
+  <div id="best">最高 0</div>
+</div>
 
-### 已知限制
+<div id="footer">
+  <span>按住 <kbd>空格</kbd> 蓄力 · 松开起跳 · <kbd>R</kbd> 重开</span>
+  <span id="muteBtn" title="静音 (M)">🔊</span>
+</div>
 
-- 需要 **HTTPS 或 localhost**；以 `file://` 直接打开时多数浏览器会拒绝摄像头。
-- 需要设备有可用摄像头，且用户授权；拒绝授权、无摄像头时面板会在 5 秒后自动收起并提示原因。
-- 肤色检测对**光线、背景颜色和遮挡比较敏感**：光线过暗、背景与肤色接近、袖子/手套遮挡手部时识别率会下降。
-- 只识别**单次、快速、接近直线的挥手**，不支持画圈等复杂手势，也不做手指计数或姿态识别；缓慢移动不会触发。
-- 同屏多只手或大幅移动身体可能造成误判，建议固定手机/电脑、只动手掌。
-- 画面中肤色像素占比过高（超过 55%）会被当作非手势帧忽略。
+<div id="overlay" class="show">
+  <div class="panel">
+    <div class="title" id="ovTitle">跳一跳</div>
+    <div class="desc" id="ovDesc">按住 <kbd>空格</kbd> 蓄力，松开起跳</div>
+    <div class="big" id="ovScore" style="display:none"></div>
+    <div class="sub" id="ovSub">落在方块中心额外 +1 分 · 手机按住屏幕</div>
+    <div class="main" id="ovMain">按 空格 开始</div>
+  </div>
+</div>
 
-## 技术实现
+<script>
+(() => {
+  'use strict';
 
-| 模块 | 做法 |
-| --- | --- |
-| 渲染 | 每个方块是一个绝对定位的 `div`，用 `transform: translate()` 定位，位置变化靠 CSS `transition` 补间；背景 4×4 空格用 CSS Grid 绘制 |
-| 布局 | `measure()` 依据棋盘宽度计算 `--gap` / `--pad` / 单元格边长，缩放与横竖屏切换时 `relayout()` 重算 |
-| 移动算法 | 按方向确定行列遍历顺序，逐格向该方向滑动/合并；同一方块一次移动内只允许合并一次（`merged` 标记） |
-| 状态 | `grid` 记录二维格子引用，`tiles` 记录所有活动方块，`snapshot` 保存上一步局面与分数用于撤销 |
-| 胜负判定 | 存在空格即可移动，否则检查右/下相邻是否同值；出现 ≥2048 的方块触发胜利提示 |
-| 输入 | `keydown` 映射方向键与 WASD；`touchstart` / `touchend` 位移超过 24px 判定滑动方向 |
-| 手势 | `getUserMedia` + 离屏 canvas 像素分析，详见上一节 |
-| 动画 | 新方块 `spawn` 缩放淡入，合并方块 `merge` 弹一下，被吃掉的方块淡出后移除节点 |
-| 存储 | `localStorage` 保存最高分，读写都包了 `try/catch` 以兼容隐私模式 |
+  /* =========================================================
+     基础
+     ========================================================= */
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovScore = document.getElementById('ovScore');
+  const ovDesc = document.getElementById('ovDesc');
+  const ovSub = document.getElementById('ovSub');
+  const ovMain = document.getElementById('ovMain');
+  const muteBtn = document.getElementById('muteBtn');
 
-## 目录结构
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+  };
+
+  /* =========================================================
+     参数
+     ========================================================= */
+  const S = 48;                 // 方块边长（世界单位）
+  const TH = 26;                // 方块厚度
+  const JUMP_H = 54;            // 跳跃弧线高度
+  const MIN_D = S * 0.40;       // 最短跳跃
+  const MAX_D = S * 2.78;       // 最长跳跃
+  const CHARGE_T = 1.05;        // 蓄满力所需秒数
+  const TOL = S * 0.42;         // 落点容差（半块面）
+  const PERFECT = S * 0.10;     // 完美落点容差
+
+  const HUES = [8, 24, 40, 52, 148, 166, 188, 206, 228, 262, 288, 322];
+
+  /* =========================================================
+     运行时状态
+     ========================================================= */
+  let W = 1, H = 1, DPR = 1, zoom = 1.5;
+  let cam = { x: 0, y: 0 };
+  let camT = { x: 0, y: 0 };
+
+  let platforms = [];
+  let next = null;
+  let player = { x: 0, y: 0, z: 0, offX: 0, offY: 0 };
+  let state = 'ready';           // ready | idle | charging | jumping | falling | over
+  let score = 0;
+  let best = parseInt(store.get('jj.best', '0'), 10) || 0;
+  let power = 0;
+  let jump = null;
+  let fallT = 0;
+  let overT = 0;
+  let shake = 0;
+  let squash = 0;
+  let time = 0;
+  let lastHue = -1;
+  let particles = [];
+  let floats = [];
+  let muted = store.get('jj.muted', '0') === '1';
+
+  const params = new URLSearchParams(location.search);
+  const demo = params.has('demo');
+  const demoBias = parseFloat(params.get('dp') || '0') || 0;
+  let demoWait = 0, demoPower = 0;
+
+  /* =========================================================
+     工具
+     ========================================================= */
+  const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function pickHue() {
+    let h;
+    let guard = 0;
+    do { h = HUES[(Math.random() * HUES.length) | 0]; guard++; } while (h === lastHue && guard < 8);
+    lastHue = h;
+    return h;
+  }
+
+  // 等距投影：世界 (x, y, z) -> 屏幕像素
+  function P(x, y, z) {
+    return {
+      x: (x - y) * 0.8660254 * zoom + cam.x,
+      y: ((x + y) * 0.5 - z) * zoom + cam.y
+    };
+  }
+  function iso(x, y) {
+    return { x: (x - y) * 0.8660254, y: (x + y) * 0.5 };
+  }
+  function poly(pts, fill, stroke, lw) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* =========================================================
+     音效
+     ========================================================= */
+  let actx = null, chargeOsc = null, chargeGain = null;
+
+  function audio() {
+    if (!actx) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        actx = AC ? new AC() : null;
+      } catch (e) { actx = null; }
+    }
+    if (actx && actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function tone(freq, dur, type, vol, slideTo) {
+    if (muted) return;
+    const ac = audio();
+    if (!ac) return;
+    const t0 = ac.currentTime;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.07, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.03);
+  }
+
+  function startChargeSound() {
+    if (muted) return;
+    const ac = audio();
+    if (!ac) return;
+    stopChargeSound();
+    const t0 = ac.currentTime;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(150, t0);
+    o.frequency.linearRampToValueAtTime(680, t0 + CHARGE_T);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.05);
+    o.connect(g).connect(ac.destination);
+    o.start(t0);
+    chargeOsc = o;
+    chargeGain = g;
+  }
+
+  function stopChargeSound() {
+    if (!chargeOsc) return;
+    const ac = actx;
+    const o = chargeOsc;
+    const g = chargeGain;
+    chargeOsc = null;
+    chargeGain = null;
+    try {
+      const t0 = ac.currentTime;
+      g.gain.cancelScheduledValues(t0);
+      g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+      o.stop(t0 + 0.09);
+    } catch (e) { /* ignore */ }
+  }
+
+  const sfxJump = () => tone(430, 0.17, 'triangle', 0.06, 880);
+  const sfxLand = () => tone(190, 0.13, 'sine', 0.10, 95);
+  const sfxPerfect = () => { tone(920, 0.12, 'sine', 0.07); tone(1380, 0.16, 'sine', 0.05); };
+  const sfxFail = () => tone(300, 0.5, 'sawtooth', 0.05, 70);
+
+  /* =========================================================
+     版面
+     ========================================================= */
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, window.innerWidth);
+    H = Math.max(1, window.innerHeight);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    zoom = clamp(Math.min(W / 210, H / 240), 1.0, 2.1);
+    updateCamTarget(true);
+  }
+
+  function updateCamTarget(snap) {
+    const cur = platforms.length ? platforms[platforms.length - 1] : { x: 0, y: 0 };
+    const n = next || cur;
+    const m = iso((cur.x + n.x) / 2, (cur.y + n.y) / 2);
+    camT.x = W * 0.5 - m.x * zoom;
+    camT.y = H * 0.545 - m.y * zoom;
+    if (snap) {
+      cam.x = camT.x;
+      cam.y = camT.y;
+    }
+  }
+
+  /* =========================================================
+     关卡
+     ========================================================= */
+  function makeNext(from) {
+    const dir = Math.random() < 0.5 ? 0 : 1;   // 0: -x（屏幕左上）  1: -y（屏幕右上）
+    const t = Math.min(score / 18, 1);
+    const gapMin = S * 1.40;
+    const gapMax = S * (1.86 + 0.42 * t);
+    const gap = rnd(gapMin, gapMax);
+    return {
+      x: from.x + (dir === 0 ? -gap : 0),
+      y: from.y + (dir === 1 ? -gap : 0),
+      hue: pickHue(),
+      gap,
+      dir,
+      born: time
+    };
+  }
+
+  function reset(startReady) {
+    score = 0;
+    power = 0;
+    jump = null;
+    fallT = 0;
+    overT = 0;
+    shake = 0;
+    squash = 0;
+    particles = [];
+    floats = [];
+    lastHue = -1;
+    platforms = [{ x: 0, y: 0, hue: pickHue(), born: time }];
+    next = makeNext(platforms[0]);
+    player.x = 0;
+    player.y = 0;
+    player.z = 0;
+    player.offX = 0;
+    player.offY = 0;
+    state = startReady ? 'ready' : 'idle';
+    updateScore(false);
+    bestEl.textContent = '最高 ' + best;
+    updateCamTarget(true);
+  }
+
+  function updateScore(bump) {
+    scoreEl.textContent = String(score);
+    if (score > best) {
+      best = score;
+      store.set('jj.best', String(best));
+      bestEl.textContent = '最高 ' + best;
+    }
+    if (bump) {
+      scoreEl.classList.remove('bump');
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add('bump');
+      setTimeout(() => scoreEl.classList.remove('bump'), 130);
+    }
+  }
+
+  /* =========================================================
+     输入
+     ========================================================= */
+  function press() {
+    audio();
+    if (state === 'ready') {
+      hideOverlay();
+      state = 'idle';
+      return;
+    }
+    if (state === 'over') {
+      if (overT > 0.35) {
+        reset(false);
+        hideOverlay();
+      }
+      return;
+    }
+    if (state === 'idle') {
+      state = 'charging';
+      power = 0;
+      startChargeSound();
+    }
+  }
+
+  function release() {
+    if (state !== 'charging') return;
+    stopChargeSound();
+    const dist = MIN_D + power * (MAX_D - MIN_D);
+    power = 0;
+    startJump(dist);
+  }
+
+  function startJump(dist) {
+    const cur = platforms[platforms.length - 1];
+    jump = {
+      t: 0,
+      T: 0.34 + Math.min(dist / (S * 4), 1) * 0.26,
+      dist,
+      dir: next.dir,
+      fx: cur.x,
+      fy: cur.y,
+      dx: next.dir === 0 ? -dist : 0,
+      dy: next.dir === 1 ? -dist : 0,
+      h: JUMP_H * (0.62 + 0.38 * Math.min(dist / (S * 2), 1))
+    };
+    player.x = cur.x;
+    player.y = cur.y;
+    player.z = 0;
+    player.offX = 0;
+    player.offY = 0;
+    state = 'jumping';
+    sfxJump();
+  }
+
+  /* =========================================================
+     落地判定
+     ========================================================= */
+  function land() {
+    const cur = platforms[platforms.length - 1];
+    const err = Math.abs(jump.dist - next.gap);
+
+    const endX = jump.fx + jump.dx;
+    const endY = jump.fy + jump.dy;
+    player.x = endX;
+    player.y = endY;
+    player.z = 0;
+
+    if (err <= TOL) {
+      const perfect = err <= PERFECT;
+      score += perfect ? 2 : 1;
+      updateScore(true);
+      burst(perfect ? 16 : 7, endX, endY, next.hue, perfect);
+
+      const landed = next;
+      platforms.push(landed);
+      if (platforms.length > 28) platforms.shift();
+
+      player.offX = endX - landed.x;
+      player.offY = endY - landed.y;
+
+      next = makeNext(landed);
+
+      if (perfect) {
+        addFloat(landed.x, landed.y, '完美 +2', '#ff7a4d');
+        sfxPerfect();
+        shake = Math.min(shake + 5, 9);
+        squash = 0.55;
+      } else {
+        sfxLand();
+        shake = Math.min(shake + 2.5, 6);
+        squash = 0.32;
+      }
+      state = 'idle';
+      return;
+    }
+
+    if (jump.dist <= S * 0.52) {
+      // 没跳出去，落回原方块
+      player.offX = endX - cur.x;
+      player.offY = endY - cur.y;
+      sfxLand();
+      state = 'idle';
+      return;
+    }
+
+    // 掉下去
+    state = 'falling';
+    fallT = 0;
+    player.offX = 0;
+    player.offY = 0;
+    sfxFail();
+  }
+
+  function gameOver() {
+    if (state === 'over') return;
+    state = 'over';
+    overT = 0;
+    if (score > best) {
+      best = score;
+      store.set('jj.best', String(best));
+    }
+    bestEl.textContent = '最高 ' + best;
+    showOverlay('over');
+  }
+  /* =========================================================
+     特效
+     ========================================================= */
+  function burst(n, x, y, hue, big) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = big ? rnd(40, 130) : rnd(20, 70);
+      particles.push({
+        x, y, z: 0,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        vz: rnd(60, big ? 190 : 110),
+        life: 0,
+        max: rnd(0.4, 0.85),
+        r: rnd(1.6, 3.4),
+        color: `hsl(${hue}, 78%, ${big ? rnd(55, 70) : rnd(62, 78)}%)`
+      });
+    }
+  }
+
+  function addFloat(x, y, text, color) {
+    floats.push({ x, y, text, color, life: 0, max: 1.0 });
+  }
+
+  /* =========================================================
+     更新
+     ========================================================= */
+  function update(dt) {
+    time += dt;
+
+    if (state === 'charging') {
+      power = Math.min(1, power + dt / CHARGE_T);
+    }
+
+    if (state === 'jumping' && jump) {
+      jump.t += dt;
+      const p = Math.min(jump.t / jump.T, 1);
+      player.x = jump.fx + jump.dx * p;
+      player.y = jump.fy + jump.dy * p;
+      player.z = Math.sin(Math.PI * p) * jump.h;
+      if (p >= 1) land();
+    } else if (state === 'falling') {
+      fallT += dt;
+      player.z = -0.5 * 900 * fallT * fallT;
+      if (player.z < -560) gameOver();
+    } else if (state === 'over') {
+      overT += dt;
+    } else if (state === 'idle' && platforms.length) {
+      const c = platforms[platforms.length - 1];
+      const k = 1 - Math.pow(0.00002, dt);
+      player.offX += (0 - player.offX) * k;
+      player.offY += (0 - player.offY) * k;
+      player.x = c.x + player.offX;
+      player.y = c.y + player.offY;
+      player.z = 0;
+    }
+
+    // 演示模式：自动蓄力起跳
+    if (demo) {
+      if (state === 'idle') {
+        demoWait -= dt;
+        if (demoWait <= 0) {
+          state = 'charging';
+          power = 0;
+          demoPower = clamp((next.gap - MIN_D) / (MAX_D - MIN_D) + demoBias + rnd(-0.02, 0.02), 0.03, 1);
+        }
+      } else if (state === 'charging' && power >= demoPower) {
+        const d = MIN_D + power * (MAX_D - MIN_D);
+        power = 0;
+        startJump(d);
+        demoWait = 0.5;
+      }
+    }
+
+    updateCamTarget(false);
+    const kc = 1 - Math.pow(0.000001, dt);
+    cam.x += (camT.x - cam.x) * kc;
+    cam.y += (camT.y - cam.y) * kc;
+
+    shake *= Math.pow(0.0005, dt);
+    squash *= Math.pow(0.0008, dt);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.max) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vz -= 520 * dt;
+      if (p.z < 0) { p.z = 0; p.vz *= -0.35; p.vx *= 0.7; p.vy *= 0.7; }
+    }
+
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.life += dt;
+      if (f.life >= f.max) floats.splice(i, 1);
+    }
+  }
+
+  /* =========================================================
+     绘制：背景 / 方块 / 角色 / 特效
+     ========================================================= */
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#e8f1fc');
+    g.addColorStop(0.42, '#d7e6f8');
+    g.addColorStop(1, '#b6cde8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.36, 0, W * 0.5, H * 0.36, Math.max(W, H) * 0.55);
+    glow.addColorStop(0, 'rgba(255,255,255,.55)');
+    glow.addColorStop(0.5, 'rgba(255,255,255,.14)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    const vg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.32, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(38,66,112,0)');
+    vg.addColorStop(1, 'rgba(38,66,112,.20)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawBlock(b, isNext) {
+    // 越往后越淡出，避免旧方块堆积挡住画面
+    const cur = platforms[platforms.length - 1];
+    const behind = (cur.x + cur.y) - (b.x + b.y);
+    let alpha = 1;
+    if (behind < -S * 2.3) alpha = clamp(1 - (-behind - S * 2.3) / (S * 1.5), 0, 1);
+    if (alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    const hx = S / 2, hy = S / 2;
+    const A = P(b.x - hx, b.y - hy, 0);
+    const B = P(b.x + hx, b.y - hy, 0);
+    const C = P(b.x + hx, b.y + hy, 0);
+    const D = P(b.x - hx, b.y + hy, 0);
+    const D2 = P(b.x - hx, b.y + hy, -TH);
+    const C2 = P(b.x + hx, b.y + hy, -TH);
+    const B2 = P(b.x + hx, b.y - hy, -TH);
+
+    const h = b.hue;
+
+    // 方块投在背景上的柔和阴影
+    const sc = P(b.x, b.y, -TH);
+    const rx = S * 0.98 * zoom;
+    const ry = S * 0.50 * zoom;
+    const sg = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, rx);
+    sg.addColorStop(0, 'rgba(32,58,100,.22)');
+    sg.addColorStop(0.55, 'rgba(32,58,100,.10)');
+    sg.addColorStop(1, 'rgba(32,58,100,0)');
+    ctx.save();
+    ctx.translate(sc.x, sc.y);
+    ctx.scale(1, ry / rx);
+    ctx.translate(-sc.x, -sc.y);
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 左侧面
+    poly([D, C, C2, D2], `hsl(${h}, 46%, 44%)`);
+    // 右侧面
+    poly([C, B, B2, C2], `hsl(${h}, 54%, 58%)`);
+    // 顶面
+    const tg = ctx.createLinearGradient(A.x, A.y, C.x, C.y);
+    tg.addColorStop(0, `hsl(${h}, 78%, 88%)`);
+    tg.addColorStop(1, `hsl(${h}, 66%, 75%)`);
+    poly([A, B, C, D], tg);
+
+    // 顶面内描边，增加精致感
+    ctx.save();
+    ctx.globalAlpha = alpha * (isNext ? 0.55 : 0.28);
+    const insetStart = 0.80;
+    const iA = P(b.x - hx * insetStart, b.y - hy * insetStart, 0);
+    const iB = P(b.x + hx * insetStart, b.y - hy * insetStart, 0);
+    const iC = P(b.x + hx * insetStart, b.y + hy * insetStart, 0);
+    const iD = P(b.x - hx * insetStart, b.y + hy * insetStart, 0);
+    poly([iA, iB, iC, iD], null, 'rgba(255,255,255,.9)', 1);
+    ctx.restore();
+
+    // 下一个目标：中心呼吸圆点
+    if (isNext) {
+      const c = P(b.x, b.y, 0);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+      ctx.save();
+      ctx.globalAlpha = alpha * (0.18 + 0.22 * pulse);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, S * 0.17 * zoom, S * 0.085 * zoom, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const base = P(player.x, player.y, 0);
+    const pos = P(player.x, player.y, player.z);
+    const air = Math.max(0, player.z);
+
+    // 影子
+    const sh = 1 / (1 + air / (S * 2.4));
+    ctx.save();
+    ctx.globalAlpha = 0.13 * sh;
+    ctx.fillStyle = '#0d1526';
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y, S * 0.23 * zoom * sh, S * 0.115 * zoom * sh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    let sx = 1, sy = 1, rot = 0;
+    if (state === 'charging') {
+      sx = 1 + 0.27 * power;
+      sy = 1 - 0.30 * power;
+    } else if (state === 'jumping' && jump) {
+      const p = Math.min(jump.t / jump.T, 1);
+      rot = (jump.dir === 0 ? -1 : 1) * 0.13 * Math.sin(Math.PI * p);
+    } else if (state === 'falling') {
+      rot = 0.45 + fallT * 2.4;
+    }
+
+    if (squash > 0.01) {
+      sy *= 1 - squash * 0.38;
+      sx *= 1 + squash * 0.30;
+    }
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(rot);
+    ctx.scale(zoom * sx, zoom * sy);
+
+    // 蓄力光环
+    if (state === 'charging') {
+      const p = power;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, S * (0.30 + 0.40 * p), S * (0.15 + 0.20 * p), 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 118, 66, ${0.30 + 0.5 * p})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
+    const bh = S * 0.58;
+    const bwB = S * 0.30;
+    const bwT = S * 0.19;
+    const hr = S * 0.175;
+
+    // 底座阴影
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bwB * 0.58, S * 0.05, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,16,30,.22)';
+    ctx.fill();
+
+    // 身体
+    const gb = ctx.createLinearGradient(-bwB * 0.6, -bh, bwB * 0.6, 0);
+    gb.addColorStop(0, '#6a7ea8');
+    gb.addColorStop(0.5, '#3b4864');
+    gb.addColorStop(1, '#1d2434');
+    ctx.beginPath();
+    ctx.moveTo(-bwB / 2, -0.02 * S);
+    ctx.bezierCurveTo(-bwB * 0.63, -bh * 0.34, -bwT * 0.64, -bh * 0.78, -bwT / 2, -bh);
+    ctx.lineTo(bwT / 2, -bh);
+    ctx.bezierCurveTo(bwT * 0.64, -bh * 0.78, bwB * 0.63, -bh * 0.34, bwB / 2, -0.02 * S);
+    ctx.quadraticCurveTo(0, 0.065 * S, -bwB / 2, -0.02 * S);
+    ctx.closePath();
+    ctx.fillStyle = gb;
+    ctx.fill();
+
+    // 领口
+    ctx.beginPath();
+    ctx.ellipse(0, -bh, bwT * 0.52, bwT * 0.17, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(150,170,205,.55)';
+    ctx.fill();
+
+    // 头
+    const hy = -bh - hr * 0.92;
+    const gh = ctx.createLinearGradient(-hr, hy - hr, hr * 0.6, hy + hr);
+    gh.addColorStop(0, '#a9bcdf');
+    gh.addColorStop(0.45, '#7688ab');
+    gh.addColorStop(1, '#3d4a66');
+    ctx.beginPath();
+    ctx.arc(0, hy, hr, 0, Math.PI * 2);
+    ctx.fillStyle = gh;
+    ctx.fill();
+
+    // 高光
+    ctx.beginPath();
+    ctx.arc(-hr * 0.34, hy - hr * 0.36, hr * 0.24, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.32)';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const a = 1 - p.life / p.max;
+      const s = P(p.x, p.y, Math.max(0, p.z));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, p.r * zoom * (0.6 + 0.4 * a), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloats() {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(13.5 * zoom)}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.lineJoin = 'round';
+    for (const f of floats) {
+      const t = f.life / f.max;
+      const a = t < 0.15 ? t / 0.15 : (1 - (t - 0.15) / 0.85);
+      const s = P(f.x, f.y, 84 + 52 * t);
+      const x = clamp(s.x, 60, W - 60);
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.lineWidth = Math.max(2, 3.4 * zoom);
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.strokeText(f.text, x, s.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, x, s.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawPowerBar() {
+    if (state !== 'charging') return;
+    const w = Math.min(300, W * 0.52);
+    const h = 9;
+    const x = (W - w) / 2;
+    const y = H - 74;
+
+    roundRect(x, y, w, h, h / 2);
+    ctx.fillStyle = 'rgba(52, 74, 110, .14)';
+    ctx.fill();
+
+    const p = Math.max(power, 0.005);
+    roundRect(x, y, w * p, h, h / 2);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, '#54c8ff');
+    g.addColorStop(0.45, '#5fe3b0');
+    g.addColorStop(0.78, '#ffc94d');
+    g.addColorStop(1, '#ff6a45');
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 满力提示
+    if (power >= 0.999) {
+      ctx.save();
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(time * 18);
+      ctx.strokeStyle = '#ff6a45';
+      ctx.lineWidth = 2;
+      roundRect(x - 1.5, y - 1.5, w + 3, h + 3, (h + 3) / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.font = '600 11px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(70, 92, 126, .75)';
+    ctx.textAlign = 'center';
+    ctx.fillText('蓄  力', W / 2, y - 12);
+    ctx.textAlign = 'start';
+  }
+
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBackground();
+
+    const sx = (Math.random() - 0.5) * shake;
+    const sy = (Math.random() - 0.5) * shake;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    const all = platforms.slice();
+    if (next) all.push(next);
+    all.sort((a, b) => (a.x + a.y) - (b.x + b.y));
+    for (const b of all) drawBlock(b, b === next);
+
+    drawPlayer();
+    drawParticles();
+    drawFloats();
+
+    ctx.restore();
+
+    drawPowerBar();
+  }
+
+  /* =========================================================
+     覆盖层
+     ========================================================= */
+  let overlayTimer = null;
+
+  function showOverlay(kind) {
+    document.body.classList.add('ui-hidden');
+    clearTimeout(overlayTimer);
+    overlay.style.visibility = 'visible';
+    if (kind === 'start') {
+      ovTitle.textContent = '跳一跳';
+      ovScore.style.display = 'none';
+      ovDesc.innerHTML = '按住 <kbd>空格</kbd> 蓄力，松开起跳';
+      ovSub.textContent = '落在方块中心额外 +1 分 · 手机按住屏幕';
+      ovMain.textContent = '按 空格 开始';
+    } else {
+      ovTitle.textContent = '游戏结束';
+      ovScore.style.display = 'block';
+      ovScore.textContent = String(score);
+      ovDesc.textContent = '本局得分';
+      ovSub.textContent = '最高分 ' + best;
+      ovMain.textContent = '空格 / 点击 再来一局';
+    }
+    overlay.classList.add('show');
+  }
+
+  function hideOverlay() {
+    overlay.classList.remove('show');
+    document.body.classList.remove('ui-hidden');
+    // 兜底：即使过渡动画没有正常结束，也确保遮罩彻底消失
+    clearTimeout(overlayTimer);
+    overlayTimer = setTimeout(() => {
+      if (!overlay.classList.contains('show')) overlay.style.visibility = 'hidden';
+    }, 340);
+  }
+
+  overlay.addEventListener('transitionend', (e) => {
+    if (e.propertyName === 'opacity' && !overlay.classList.contains('show')) {
+      overlay.style.visibility = 'hidden';
+    }
+  });
+
+  /* =========================================================
+     事件
+     ========================================================= */
+  window.addEventListener('resize', () => { resize(); });
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      if (!e.repeat) press();
+      return;
+    }
+    if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') {
+      if (!e.repeat) {
+        reset(false);
+        hideOverlay();
+      }
+      return;
+    }
+    if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+      toggleMute();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      release();
+    }
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    press();
+  });
+  window.addEventListener('pointerup', () => release());
+  window.addEventListener('pointercancel', () => release());
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('blur', () => {
+    if (state === 'charging') release();
+  });
+
+  function toggleMute() {
+    muted = !muted;
+    store.set('jj.muted', muted ? '1' : '0');
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.classList.toggle('off', muted);
+    if (muted) stopChargeSound();
+  }
+
+  muteBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  muteBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
+
+  /* =========================================================
+     启动
+     ========================================================= */
+  resize();
+  reset(true);
+  bestEl.textContent = '最高 ' + best;
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+  muteBtn.classList.toggle('off', muted);
+
+  if (demo) {
+    hideOverlay();
+    state = 'idle';
+    demoWait = 0.6;
+    // 调试：?demo=1&steps=N 预先快进 N 帧，便于截图检查
+    const pre = parseInt(params.get('steps') || '0', 10) || 0;
+    for (let i = 0; i < pre; i++) update(1 / 60);
+  } else {
+    showOverlay('start');
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (!isFinite(dt) || dt < 0) dt = 0;
+    dt = Math.min(dt, 0.05);
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
 
 ```
-2048_hand/
-├── 2048_hand.html   # 游戏本体：全部 HTML / CSS / JS，可直接双击运行
-├── README.md        # 本文件
-├── LICENSE          # MIT 许可证
-└── docs/
-    ├── index.html   # GitHub Pages 落地页（纯 CSS 动效演示 + 试玩入口）
-    └── play.html    # 游戏本体的发布副本，供 Pages 在线试玩
-```
-
-`docs/play.html` 是 `2048_hand.html` 的原样副本，仅用于让 Pages 站点（只发布 `/docs`）能直接开玩；改动游戏逻辑时请以根目录的 `2048_hand.html` 为准，并把改动同步到该副本。
-
-## 本地运行
-
-方式一：直接双击 `2048_hand.html`（或拖进浏览器）。键盘与滑动均可使用，手势功能可能因 `file://` 协议不可用。
-
-方式二（推荐，手势可用）：
-
-```bash
-cd 2048_hand
-python3 -m http.server 8000
-# 然后访问 http://localhost:8000/2048_hand.html
-```
-
-也可以使用任意静态服务器，例如 `npx serve`。
-
-预览落地页：
-
-```bash
-cd 2048_hand/docs
-python3 -m http.server 8001
-# 访问 http://localhost:8001/
-```
-
-## 浏览器兼容性
-
-- **推荐**：Chrome / Edge 90+、Safari 15+、Firefox 90+，桌面与移动端均可。
-- 键盘操作、滑动操作在所有现代浏览器正常；手势功能需要浏览器支持 `navigator.mediaDevices.getUserMedia`。
-- 移动端浏览器（尤其是 iOS Safari）要求 **HTTPS** 才能访问摄像头，`localhost` 除外。
-- 布局使用 `aspect-ratio`、`100dvh`、`backdrop-filter` 等较新的 CSS 特性，过旧的浏览器（如 IE、旧版 Android WebView）会出现样式降级。
-- 首次点击"手势控制"后若长时间无响应，请检查地址栏的摄像头权限图标是否被拦截。
-
-## 贡献说明
-
-欢迎提交 Issue 或 Pull Request：
-
-1. Fork 本仓库并从 `main` 切出功能分支。
-2. 保持「单文件、零依赖、无构建」的原则，不要引入框架或外部 CDN 资源。
-3. 如果修改了 `2048_hand.html`，请同步更新 `docs/play.html` 的副本。
-4. 提交前在桌面端和移动端各手测一遍：键盘 / 滑动 / 撤销 / 结束提示 / 手势开关。
-5. 在 PR 描述里说明改动动机、测试环境与实际效果。
-
-## License
-
-本项目基于 [MIT License](LICENSE) 开源，Copyright (c) 2026 9178-LGTM。
