@@ -1,14 +1,14 @@
 # 跳一跳 🎮
 
-[![在线试玩](https://img.shields.io/badge/demo-online-3fc9a2)](https://9178-lgtm.github.io/One-piece/play.html)
+[![在线试玩](https://img.shields.io/badge/demo-online-3fc9a2)](https://2007god.github.io/One-piece/play.html)
 [![License](https://img.shields.io/badge/license-MIT-f4794f)](./LICENSE)
 [![单文件](https://img.shields.io/badge/single--file-33%20KB-5b6d88)](./play.html)
 [![零依赖](https://img.shields.io/badge/dependencies-0-2f9e80)](./play.html)
-[![介绍页](https://img.shields.io/badge/site-9178--lgtm.github.io-4d78d6)](https://9178-lgtm.github.io/One-piece/)
+[![介绍页](https://img.shields.io/badge/site-2007god.github.io-4d78d6)](https://2007god.github.io/One-piece/)
 
 用原生 HTML + Canvas 写的「跳一跳」小游戏，**单文件、零依赖、离线可玩**，桌面和手机都能跑。
 
-**在线试玩：<https://9178-lgtm.github.io/One-piece/play.html>**　|　项目介绍页：<https://9178-lgtm.github.io/One-piece/>
+**在线试玩：<https://2007god.github.io/One-piece/play.html>**　|　项目介绍页：<https://2007god.github.io/One-piece/>
 
 ## 截图
 

@@ -6,8 +6,8 @@
 
 ## 在线演示
 
-- 落地页：<https://9178-lgtm.github.io/One-piece/>
-- 直接开玩：<https://9178-lgtm.github.io/One-piece/play.html>
+- 落地页：<https://2007god.github.io/One-piece/>
+- 直接开玩：<https://2007god.github.io/One-piece/play.html>
 
 > 页面由 GitHub Pages 从 `main` 分支的 `/docs` 目录发布。手势功能依赖 `getUserMedia`，请通过上面的 HTTPS 地址访问，直接双击本地文件时浏览器通常会拒绝摄像头权限。
 
@@ -131,4 +131,4 @@ python3 -m http.server 8001
 
 ## License
 
-本项目基于 [MIT License](LICENSE) 开源，Copyright (c) 2026 9178-LGTM。
+本项目基于 [MIT License](LICENSE) 开源，Copyright (c) 2026 2007god。
