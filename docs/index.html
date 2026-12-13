@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>2048 手势版 · 用手掌玩经典数字合并</title>
+<meta name="description" content="单文件、零依赖的 2048：键盘、滑动，还可以打开摄像头用手掌挥手控制方块移动。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23edc22e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%23fff'%3E2048%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --panel:#181c24; --cell:#232a36; --line:#2a3140;
+  --text:#e9eef6; --muted:#8b94a5; --warm:#f2b179;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  margin:0;min-height:100dvh;color:var(--text);
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(242,177,121,.10), transparent 60%),
+    radial-gradient(700px 500px at 100% 20%, rgba(90,130,255,.08), transparent 60%),
+    #0b0d11;
+}
+a{color:inherit}
+.wrap{width:min(1080px,92vw);margin:0 auto;padding:28px 0 64px}
+
+/* ---------- 顶部 ---------- */
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.5px}
+.badge{
+  width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#f6c08d,#edc22e);color:#2a1d10;font-size:13px;font-weight:800;
+  box-shadow:0 8px 20px -8px rgba(242,177,121,.8);
+}
+.nav-links{display:flex;align-items:center;gap:18px;font-size:13px;color:var(--muted)}
+.nav-links a{text-decoration:none;transition:color .15s}
+.nav-links a:hover{color:var(--text)}
+
+/* ---------- Hero ---------- */
+.hero{display:grid;grid-template-columns:1fr 380px;gap:56px;align-items:center}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:2px;color:var(--warm);
+  border:1px solid rgba(242,177,121,.28);background:rgba(242,177,121,.08);
+  padding:6px 12px;border-radius:999px;margin-bottom:22px;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--warm);animation:pulse 2s infinite}
+h1{
+  margin:0;font-size:clamp(46px,7.4vw,76px);line-height:.95;font-weight:800;letter-spacing:-3px;
+  background:linear-gradient(180deg,#fff 10%,#f2b179 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.sub{margin:18px 0 0;font-size:clamp(15px,1.6vw,17px);line-height:1.85;color:#aab4c4;max-width:34em}
+.sub b{color:var(--text);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+  border:1px solid var(--line);background:#1b212b;color:var(--text);
+  border-radius:11px;padding:12px 20px;font-size:14px;font-weight:600;letter-spacing:.3px;
+  transition:background .15s,border-color .15s,transform .12s,filter .15s;
+}
+.btn:hover{background:#242c39;border-color:#3a4356;transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(180deg,#f6c08d,#ef9f62);color:#2a1d10;border-color:#f6c08d}
+.btn.primary:hover{filter:brightness(1.06);background:linear-gradient(180deg,#f6c08d,#ef9f62)}
+.meta{margin-top:22px;font-size:12px;color:#6f7a8c;letter-spacing:.3px}
+.meta span{margin-right:14px;white-space:nowrap}
+
+/* ---------- 棋盘（纯 CSS 动效） ---------- */
+.stage{position:relative}
+.board-demo{
+  --gap:9px;--pad:9px;
+  display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);
+  gap:var(--gap);padding:var(--pad);aspect-ratio:1;border-radius:18px;
+  background:var(--panel);border:1px solid var(--line);
+  box-shadow:0 40px 80px -40px #000, inset 0 1px 0 rgba(255,255,255,.04);
+}
+.cell{position:relative;background:var(--cell);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.tile{
+  position:absolute;inset:0;border-radius:10px;display:grid;place-items:center;
+  font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;
+  font-size:clamp(14px,3.1vw,21px);background:#2b3444;color:#2a2116;
+}
+.v2{background:#eee4da}
+.v4{background:#ede0c8}
+.v8{background:#f2b179;color:#fff}
+.v16{background:#f59563;color:#fff}
+.v32{background:#f67c5f;color:#fff}
+.v2048{background:#edc22e;color:#fff;box-shadow:0 0 26px rgba(237,194,46,.55)}
+
+/* 挥手滑入的幽灵方块：从第 2 行第 1 列滑向第 2 列 */
+.ghost{animation:ghostSlide 3.4s cubic-bezier(.35,.7,.3,1) infinite}
+@keyframes ghostSlide{
+  0%,18%{transform:translateX(0);opacity:0}
+  24%{opacity:.9}
+  52%,66%{transform:translateX(calc(100% + var(--gap)));opacity:.92}
+  74%,100%{transform:translateX(0);opacity:0}
+}
+/* 被合并的方块：先显示 2，碰撞后切成 4 */
+.merge-from{animation:showFrom 3.4s linear infinite}
+.merge-to{animation:showTo 3.4s linear infinite,pop 3.4s ease infinite}
+@keyframes showFrom{0%,52%{opacity:1}60%,96%{opacity:0}100%{opacity:1}}
+@keyframes showTo{0%,52%{opacity:0}60%,96%{opacity:1}100%{opacity:0}}
+@keyframes pop{0%,52%{transform:scale(1)}62%{transform:scale(1.16)}74%,100%{transform:scale(1)}}
+@keyframes pulse{50%{opacity:.3}}
+.stage-tag{
+  position:absolute;right:2px;bottom:-30px;font-size:11px;color:#6f7a8c;letter-spacing:.5px;
+}
+
+/* ---------- 特性 ---------- */
+.section{margin-top:96px}
+.section h2{margin:0 0 8px;font-size:22px;font-weight:800;letter-spacing:-.5px}
+.section h2 small{display:block;margin-top:8px;font-size:12px;font-weight:400;letter-spacing:2px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:14px;margin-top:28px}
+.card{
+  border:1px solid var(--line);border-radius:16px;padding:20px;
+  background:linear-gradient(180deg,#1b212b,#161b23);
+  transition:border-color .18s,transform .18s;
+}
+.card:hover{border-color:#3a4356;transform:translateY(-2px)}
+.card h3{margin:0 0 8px;font-size:14px;font-weight:700;letter-spacing:.2px}
+.card p{margin:0;font-size:13px;line-height:1.8;color:#98a2b3}
+.card .ico{
+  display:grid;place-items:center;width:30px;height:30px;border-radius:9px;margin-bottom:14px;
+  font-size:14px;background:rgba(242,177,121,.12);color:var(--warm);border:1px solid rgba(242,177,121,.22);
+}
+
+/* ---------- 玩法 / 手势 ---------- */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:28px}
+.panel{border:1px solid var(--line);border-radius:16px;padding:22px;background:linear-gradient(180deg,#1b212b,#161b23)}
+.panel h3{margin:0 0 14px;font-size:14px;font-weight:700}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{
+  counter-increment:s;position:relative;padding-left:30px;font-size:13px;line-height:1.75;color:#98a2b3;margin-bottom:12px;
+}
+.steps li:last-child{margin-bottom:0}
+.steps li::before{
+  content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:6px;
+  display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--warm);
+  background:rgba(242,177,121,.1);border:1px solid rgba(242,177,121,.22);
+}
+kbd{
+  font-family:inherit;font-size:11px;padding:1px 5px;margin:0 1px;border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:5px;background:#1a2029;color:#c6cfdd;
+}
+.note{font-size:12px;line-height:1.8;color:#6f7a8c;margin:14px 0 0}
+
+/* ---------- 结尾 ---------- */
+.foot{
+  margin-top:96px;padding-top:28px;border-top:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;
+  font-size:12px;color:#6f7a8c;
+}
+.foot a{color:#98a2b3;text-decoration:none;border-bottom:1px dotted #3a4356}
+.foot a:hover{color:var(--text)}
+
+@media (max-width:880px){
+  .hero{grid-template-columns:1fr;gap:36px}
+  .stage{max-width:340px}
+  .two{grid-template-columns:1fr}
+  .nav{margin-bottom:40px}
+  .section{margin-top:64px}
+  .foot{margin-top:64px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ghost,.merge-from,.merge-to,.eyebrow i{animation:none}
+  .merge-to{opacity:1}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav">
+    <div class="brand"><span class="badge">2048</span>手势版</div>
+    <div class="nav-links">
+      <a href="./play.html">试玩</a>
+      <a href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/9178-LGTM/One-piece/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><i></i>CAMERA GESTURE CONTROL</div>
+      <h1>2048<br>用手掌玩</h1>
+      <p class="sub">
+        经典数字合并，加一层体感。打开摄像头，<b>挥一挥手</b>就能推动整盘方块；
+        不想动也没关系，键盘与滑动依旧随手可用。
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="./play.html">▶ 在线试玩</a>
+        <a class="btn" href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">查看源码</a>
+      </div>
+      <p class="meta">
+        <span>单文件 24KB</span><span>零依赖 · 无 CDN</span><span>离线可玩</span><span>MIT 开源</span>
+      </p>
+    </div>
+
+    <div class="stage">
+      <div class="board-demo" role="img" aria-label="2048 棋盘动效示意：两个 2 合并成 4">
+        <div class="cell"></div>
+        <div class="cell"><span class="tile v4">4</span></div>
+        <div class="cell"></div>
+        <div class="cell"><span class="tile v8">8</span></div>
+
+        <div class="cell"><span class="tile v2 ghost">2</span></div>
+        <div class="cell">
+          <span class="tile v2 merge-from">2</span>
+          <span class="tile v4 merge-to">4</span>
+        </div>
+        <div class="cell"><span class="tile v4">4</span></div>
+        <div class="cell"><span class="tile v2">2</span></div>
+
+        <div class="cell"><span class="tile v16">16</span></div>
+        <div class="cell"></div>
+        <div class="cell"><span class="tile v8">8</span></div>
+        <div class="cell"><span class="tile v4">4</span></div>
+
+        <div class="cell"><span class="tile v2">2</span></div>
+        <div class="cell"><span class="tile v8">8</span></div>
+        <div class="cell"><span class="tile v32">32</span></div>
+        <div class="cell"><span class="tile v2048">2048</span></div>
+      </div>
+      <span class="stage-tag">纯 CSS 动效示意</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>为什么是这个 2048<small>FEATURES</small></h2>
+    <div class="grid">
+      <div class="card">
+        <div class="ico">✋</div>
+        <h3>手掌手势控制</h3>
+        <p>摄像头画面在本地做肤色与帧差分析，手掌快速挥动即可识别上下左右四个方向，全程不上传任何画面。</p>
+      </div>
+      <div class="card">
+        <div class="ico">⌨</div>
+        <h3>三种操作并存</h3>
+        <p>方向键与 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>、手机与触控板滑动、摄像头手势，随时切换互不干扰。</p>
+      </div>
+      <div class="card">
+        <div class="ico">↺</div>
+        <h3>一步撤销</h3>
+        <p>每次有效移动前自动留存快照，手滑了就能退回上一步；无效移动不会覆盖快照。</p>
+      </div>
+      <div class="card">
+        <div class="ico">🏆</div>
+        <h3>最高分与继续挑战</h3>
+        <p>最高分存入浏览器本地，重开刷新都不丢；达成 2048 后可以继续冲更大的数字。</p>
+      </div>
+      <div class="card">
+        <div class="ico">⚡</div>
+        <h3>单文件零依赖</h3>
+        <p>一个 HTML 装下全部结构与样式，没有构建流程、没有第三方脚本，断网也能打开就玩。</p>
+      </div>
+      <div class="card">
+        <div class="ico">◐</div>
+        <h3>自适应深浅对比</h3>
+        <p>棋盘尺寸、间距与字号跟随容器实时重算，窗口缩放、横竖屏切换都不会错位。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>怎么玩<small>HOW TO PLAY</small></h2>
+    <div class="two">
+      <div class="panel">
+        <h3>基本规则</h3>
+        <ul class="steps">
+          <li>朝任意方向移动，所有方块一起滑动，两个相同的数字相撞即合并。</li>
+          <li>合并后的数值会加到分数上，每次有效移动后随机补一个新方块。</li>
+          <li>凑出 2048 即为通关，仍可继续挑战更高数字。</li>
+          <li>棋盘填满且四邻无法合并时结束，可以撤销一步救回来。</li>
+        </ul>
+        <p class="note">键盘：方向键或 WASD；手机：在棋盘区域内滑动。</p>
+      </div>
+      <div class="panel">
+        <h3>手势玩法</h3>
+        <ul class="steps">
+          <li>点击「手势控制」，在弹窗中允许摄像头权限。</li>
+          <li>把手掌放进画面，朝上下左右快速挥动。</li>
+          <li>状态行提示「已识别：向左」即代表生效，两次识别之间有短暂冷却。</li>
+          <li>再次点击按钮即可关闭，摄像头会立即停止。</li>
+        </ul>
+        <p class="note">需 HTTPS 或 localhost 访问；光线充足、背景与肤色反差大时识别更稳。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>© 2025 Kaoyusiliao · 基于 <a href="https://github.com/9178-LGTM/One-piece/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> 开源</div>
+    <div><a href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">github.com/9178-LGTM/One-piece</a></div>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>2048 · 经典数字合并</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23edc22e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%23fff'%3E2048%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --panel:#181c24; --cell:#232a36; --line:#2a3140;
+  --text:#e9eef6; --muted:#8b94a5; --warm:#f2b179;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:22px 16px;
+  color:var(--text);user-select:none;
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(242,177,121,.10), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, rgba(90,130,255,.08), transparent 60%),
+    #0b0d11;
+}
+.wrap{width:min(92vw,460px);display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{
+  margin:0;font-size:52px;line-height:.95;font-weight:800;letter-spacing:-3px;
+  background:linear-gradient(180deg,#fff 10%,#f2b179 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.tag{margin-top:6px;font-size:12px;color:var(--muted);letter-spacing:.6px}
+.scores{display:flex;gap:8px}
+.score{
+  min-width:80px;padding:7px 12px;text-align:center;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(180deg,#1c222c,#151a22);
+}
+.score em{display:block;font-style:normal;font-size:10px;letter-spacing:2px;color:var(--muted)}
+.score b{display:block;font-size:19px;font-variant-numeric:tabular-nums;transition:transform .15s,color .15s}
+.score b.bump{transform:scale(1.18);color:var(--warm)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar button.on{border-color:#57c785;color:#9fe6bf;background:rgba(87,199,133,.12)}
+.cam{
+  display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg,#1b212b,#161b23);
+}
+.cam[hidden]{display:none}
+.cam-view{
+  position:relative;flex:0 0 auto;width:92px;height:69px;border-radius:9px;overflow:hidden;
+  background:#000;border:1px solid #2f3847;
+}
+.cam-view video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam-info{min-width:0;flex:1}
+.cam-head{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.4px;color:var(--muted)}
+.cam-head b{font-size:13px;color:var(--text);letter-spacing:.3px}
+.dot{
+  width:8px;height:8px;border-radius:50%;background:#5b6473;
+  box-shadow:0 0 0 3px rgba(91,100,115,.15);transition:background .2s,box-shadow .2s;
+}
+.dot.starting{background:#e0a84f;box-shadow:0 0 0 3px rgba(224,168,79,.18);animation:blink 1s infinite}
+.dot.ready{background:#5aa9e6;box-shadow:0 0 0 3px rgba(90,169,230,.18)}
+.dot.active{background:#57c785;box-shadow:0 0 0 3px rgba(87,199,133,.2)}
+.dot.error{background:#e06c6c;box-shadow:0 0 0 3px rgba(224,108,108,.2)}
+@keyframes blink{50%{opacity:.35}}
+.cam-status{
+  margin-top:2px;font-size:12px;color:#c6cfdd;min-height:16px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.cam-tip{
+  margin-top:2px;font-size:11px;color:#6f7a8c;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+button{
+  font:inherit;cursor:pointer;border:1px solid var(--line);background:#1b212b;color:var(--text);
+  border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;letter-spacing:.3px;
+  transition:background .15s,border-color .15s,transform .12s,filter .15s;
+}
+button:hover{background:#242c39;border-color:#3a4356;transform:translateY(-1px)}
+button:active{transform:translateY(0) scale(.98)}
+button.primary{background:linear-gradient(180deg,#f6c08d,#ef9f62);color:#2a1d10;border-color:#f6c08d}
+button.primary:hover{filter:brightness(1.06);background:linear-gradient(180deg,#f6c08d,#ef9f62)}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.board{
+  position:relative;width:100%;aspect-ratio:1;border-radius:18px;background:var(--panel);
+  border:1px solid var(--line);overflow:hidden;touch-action:none;
+  box-shadow:0 30px 70px -30px #000, inset 0 1px 0 rgba(255,255,255,.04);
+}
+.bg{
+  position:absolute;inset:0;display:grid;
+  grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);
+  gap:var(--gap,10px);padding:var(--pad,10px);
+}
+.bg i{background:var(--cell);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.tile{
+  position:absolute;top:0;left:0;will-change:transform;
+  transition:transform .12s cubic-bezier(.2,.75,.3,1),opacity .12s linear;
+}
+.tile.gone{opacity:0}
+.tin{
+  width:100%;height:100%;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;background:#2b3444;color:#2a2116;
+}
+.v2{background:#eee4da}
+.v4{background:#ede0c8}
+.v8{background:#f2b179;color:#fff}
+.v16{background:#f59563;color:#fff}
+.v32{background:#f67c5f;color:#fff}
+.v64{background:#f65e3b;color:#fff}
+.v128{background:#edcf72;color:#fff;box-shadow:0 0 18px rgba(237,207,114,.35)}
+.v256{background:#edcc61;color:#fff;box-shadow:0 0 20px rgba(237,204,97,.4)}
+.v512{background:#edc850;color:#fff;box-shadow:0 0 22px rgba(237,200,80,.45)}
+.v1024{background:#edc53f;color:#fff;box-shadow:0 0 24px rgba(237,197,63,.5)}
+.v2048{background:#edc22e;color:#fff;box-shadow:0 0 28px rgba(237,194,46,.6)}
+.super{background:linear-gradient(135deg,#6b5bd2,#b45bd2);color:#fff;box-shadow:0 0 26px rgba(150,90,220,.55)}
+.spawn{animation:spawn .18s ease}
+@keyframes spawn{0%{transform:scale(.2);opacity:.2}100%{transform:scale(1);opacity:1}}
+.merge{animation:merge .2s ease}
+@keyframes merge{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
+.overlay{
+  position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:20px;text-align:center;opacity:0;pointer-events:none;
+  background:rgba(14,16,20,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:opacity .25s;
+}
+.overlay.on{opacity:1;pointer-events:auto}
+.overlay h2{margin:0;font-size:34px;font-weight:800;letter-spacing:-1px}
+.overlay p{margin:0;color:var(--muted);font-size:13px}
+.overlay .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hint{font-size:12px;color:var(--muted);text-align:center;line-height:1.8}
+kbd{
+  font-family:inherit;font-size:11px;padding:1px 5px;margin:0 1px;border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:5px;background:#1a2029;color:#c6cfdd;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>2048</h1>
+      <div class="tag">CLASSIC NUMBER PUZZLE</div>
+    </div>
+    <div class="scores">
+      <div class="score"><em>SCORE</em><b id="score">0</b></div>
+      <div class="score"><em>BEST</em><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button id="newGame" class="primary">新游戏</button>
+    <button id="undo" disabled>撤销一步</button>
+    <button id="gestureBtn">手势控制：关</button>
+  </div>
+
+  <div class="cam" id="camPanel" hidden>
+    <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video></div>
+    <div class="cam-info">
+      <div class="cam-head"><span class="dot" id="camDot"></span><b>手势控制</b></div>
+      <div class="cam-status" id="camStatus">正在启动摄像头…</div>
+      <div class="cam-tip">手掌向左 / 右 / 上 / 下快速移动，即可移动方块</div>
+    </div>
+  </div>
+
+  <div class="board" id="board">
+    <div class="bg" id="bg"></div>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">游戏结束</h2>
+      <p id="ovText">没有可以移动的方块了</p>
+      <div class="row">
+        <button id="ovPrimary" class="primary">再来一局</button>
+        <button id="ovSecondary">撤销一步</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    用 <kbd>方向键</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，手机可直接滑动，也可开启摄像头手势<br>
+    相同数字碰撞即合并，目标是凑出 <b>2048</b>
+  </div>
+</div>
+
+<script>
+'use strict';
+const SIZE = 4;
+const boardEl = document.getElementById('board');
+const overlay = document.getElementById('overlay');
+const ovTitle = document.getElementById('ovTitle');
+const ovText = document.getElementById('ovText');
+const ovPrimary = document.getElementById('ovPrimary');
+const ovSecondary = document.getElementById('ovSecondary');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const undoBtn = document.getElementById('undo');
+
+let tiles = [];
+let grid = [];
+let score = 0;
+let best = loadBest();
+let over = false;
+let won = false;
+let keepGoing = false;
+let snapshot = null;
+let uid = 0;
+let M = { gap: 10, pad: 10, cell: 60 };
+
+/* ---------- 布局测量 ---------- */
+function measure() {
+  const W = boardEl.clientWidth;
+  const gap = Math.max(6, Math.round(W * 0.021));
+  const pad = gap;
+  const cell = (W - pad * 2 - gap * (SIZE - 1)) / SIZE;
+  M = { gap, pad, cell };
+  boardEl.style.setProperty('--gap', gap + 'px');
+  boardEl.style.setProperty('--pad', pad + 'px');
+}
+
+function xy(r, c) {
+  return [M.pad + c * (M.cell + M.gap), M.pad + r * (M.cell + M.gap)];
+}
+
+function place(t) {
+  const [x, y] = xy(t.r, t.c);
+  t.el.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+function fontFor(val) {
+  const len = String(val).length;
+  const f = len <= 2 ? 0.44 : len === 3 ? 0.35 : len === 4 ? 0.29 : 0.23;
+  return Math.round(M.cell * f);
+}
+
+function paint(t) {
+  t.inn.textContent = t.val;
+  t.inn.className = 'tin ' + (t.val > 2048 ? 'super' : 'v' + t.val);
+  t.inn.style.fontSize = fontFor(t.val) + 'px';
+}
+
+function animate(t, kind) {
+  const cls = kind === 'new' ? 'spawn' : 'merge';
+  t.inn.classList.remove('spawn', 'merge');
+  void t.inn.offsetWidth;
+  t.inn.classList.add(cls);
+  t.inn.addEventListener('animationend', () => t.inn.classList.remove(cls), { once: true });
+}
+
+function spawnTile(r, c, val, isNew) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  const inn = document.createElement('div');
+  el.appendChild(inn);
+  boardEl.appendChild(el);
+  const t = { id: ++uid, val, r, c, el, inn, merged: false };
+  el.style.width = el.style.height = M.cell + 'px';
+  el.style.transform = (() => { const [x, y] = xy(r, c); return `translate(${x}px, ${y}px)`; })();
+  grid[r][c] = t;
+  tiles.push(t);
+  paint(t);
+  if (isNew) animate(t, 'new');
+  return t;
+}
+
+function emptyCells() {
+  const out = [];
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      if (!grid[r][c]) out.push([r, c]);
+  return out;
+}
+
+function addRandom() {
+  const cells = emptyCells();
+  if (!cells.length) return null;
+  const [r, c] = cells[(Math.random() * cells.length) | 0];
+  return spawnTile(r, c, Math.random() < 0.9 ? 2 : 4, true);
+}
+
+/* ---------- 分数与状态 ---------- */
+function updateScore(bump) {
+  scoreEl.textContent = score;
+  if (score > best) {
+    best = score;
+    saveBest(best);
+  }
+  bestEl.textContent = best;
+  if (bump) {
+    scoreEl.classList.remove('bump');
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add('bump');
+    setTimeout(() => scoreEl.classList.remove('bump'), 180);
+  }
+}
+
+function hideOverlay() { overlay.classList.remove('on'); }
+
+function showOverlay(kind) {
+  if (kind === 'win') {
+    ovTitle.textContent = '🎉 达成 2048';
+    ovText.textContent = '还可以继续挑战更大的数字';
+    ovPrimary.textContent = '继续挑战';
+    ovSecondary.textContent = '重新开始';
+    ovPrimary.onclick = () => { keepGoing = true; hideOverlay(); };
+    ovSecondary.onclick = () => newGame();
+  } else {
+    ovTitle.textContent = '游戏结束';
+    ovText.textContent = '没有可以移动的方块了';
+    ovPrimary.textContent = '再来一局';
+    ovSecondary.textContent = '撤销一步';
+    ovPrimary.onclick = () => newGame();
+    ovSecondary.onclick = () => { hideOverlay(); undo(); };
+  }
+  overlay.classList.add('on');
+}
+/* ---------- 局面判断 ---------- */
+function canMove() {
+  if (emptyCells().length) return true;
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++) {
+      const v = grid[r][c].val;
+      if (r + 1 < SIZE && grid[r + 1][c].val === v) return true;
+      if (c + 1 < SIZE && grid[r][c + 1].val === v) return true;
+    }
+  return false;
+}
+
+function checkState() {
+  if (!won && !keepGoing && tiles.some(t => t.val >= 2048)) {
+    won = true;
+    showOverlay('win');
+    return;
+  }
+  if (!canMove()) {
+    over = true;
+    showOverlay('over');
+  }
+}
+
+/* ---------- 移动 ---------- */
+const VEC = {
+  up: { dr: -1, dc: 0 },
+  down: { dr: 1, dc: 0 },
+  left: { dr: 0, dc: -1 },
+  right: { dr: 0, dc: 1 }
+};
+
+function move(dir) {
+  if (over || overlay.classList.contains('on')) return;
+  const v = VEC[dir];
+  const prevSnapshot = snapshot;
+  snapshot = {
+    score,
+    cells: grid.map(row => row.map(t => (t ? t.val : 0)))
+  };
+
+  const idx = [0, 1, 2, 3];
+  const rows = v.dr > 0 ? [...idx].reverse() : idx;
+  const cols = v.dc > 0 ? [...idx].reverse() : idx;
+  tiles.forEach(t => (t.merged = false));
+
+  let moved = false;
+
+  for (const r of rows) {
+    for (const c of cols) {
+      const t = grid[r][c];
+      if (!t) continue;
+
+      let nr = r, nc = c, merged = false;
+      while (true) {
+        const r2 = nr + v.dr, c2 = nc + v.dc;
+        if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) break;
+        const o = grid[r2][c2];
+        if (!o) { nr = r2; nc = c2; continue; }
+        if (o.val === t.val && !o.merged && !t.merged) {
+          // 合并：t 滑入 o 的位置后消失
+          grid[r][c] = null;
+          t.r = o.r; t.c = o.c;
+          place(t);
+          t.el.classList.add('gone');
+          const dead = t;
+          setTimeout(() => dead.el.remove(), 140);
+          tiles = tiles.filter(x => x !== t);
+
+          o.val *= 2;
+          o.merged = true;
+          score += o.val;
+          paint(o);
+          animate(o, 'merge');
+          moved = true;
+          merged = true;
+        }
+        break;
+      }
+
+      if (!merged && (nr !== r || nc !== c)) {
+        grid[r][c] = null;
+        grid[nr][nc] = t;
+        t.r = nr; t.c = nc;
+        place(t);
+        moved = true;
+      }
+    }
+  }
+
+  if (!moved) {
+    snapshot = prevSnapshot;
+    return;
+  }
+
+  addRandom();
+  updateScore(true);
+  undoBtn.disabled = false;
+  checkState();
+}
+
+/* ---------- 新游戏 / 撤销 ---------- */
+function newGame() {
+  boardEl.querySelectorAll('.tile').forEach(el => el.remove());
+  tiles = [];
+  grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  score = 0;
+  over = false;
+  won = false;
+  keepGoing = false;
+  snapshot = null;
+  undoBtn.disabled = true;
+  hideOverlay();
+  updateScore(false);
+  measure();
+  addRandom();
+  addRandom();
+}
+
+function undo() {
+  if (!snapshot) return;
+  const snap = snapshot;
+  snapshot = null;
+  undoBtn.disabled = true;
+
+  boardEl.querySelectorAll('.tile').forEach(el => el.remove());
+  tiles = [];
+  grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  score = snap.score;
+  over = false;
+  hideOverlay();
+  updateScore(false);
+  measure();
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      if (snap.cells[r][c]) spawnTile(r, c, snap.cells[r][c], false);
+}
+
+/* ---------- 重排（窗口尺寸变化） ---------- */
+function relayout() {
+  measure();
+  boardEl.querySelectorAll('.tile').forEach(el => (el.style.transition = 'none'));
+  tiles.forEach(t => {
+    t.el.style.width = t.el.style.height = M.cell + 'px';
+    place(t);
+    paint(t);
+  });
+  requestAnimationFrame(() => {
+    boardEl.querySelectorAll('.tile').forEach(el => (el.style.transition = ''));
+  });
+}
+/* ---------- 本地存储 ---------- */
+function loadBest() {
+  try { return Number(localStorage.getItem('best2048') || 0) || 0; } catch (e) { return 0; }
+}
+function saveBest(v) {
+  try { localStorage.setItem('best2048', v); } catch (e) { /* 忽略隐私模式限制 */ }
+}
+
+/* ---------- 输入 ---------- */
+const KEYMAP = {
+  arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right',
+  w: 'up', s: 'down', a: 'left', d: 'right'
+};
+
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const dir = KEYMAP[e.key.toLowerCase()];
+  if (dir) {
+    e.preventDefault();
+    move(dir);
+  }
+});
+
+let tx = 0, ty = 0, tracking = false;
+
+boardEl.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) return;
+  tx = e.touches[0].clientX;
+  ty = e.touches[0].clientY;
+  tracking = true;
+}, { passive: true });
+
+boardEl.addEventListener('touchend', e => {
+  if (!tracking) return;
+  tracking = false;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - tx;
+  const dy = t.clientY - ty;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+  else move(dy > 0 ? 'down' : 'up');
+}, { passive: true });
+
+document.getElementById('newGame').addEventListener('click', newGame);
+undoBtn.addEventListener('click', undo);
+
+let resizeRaf = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(relayout);
+});
+window.addEventListener('orientationchange', () => setTimeout(relayout, 150));
+
+/* ---------- 摄像头手势控制 ---------- */
+const gestureBtn = document.getElementById('gestureBtn');
+const camPanel = document.getElementById('camPanel');
+const camVideo = document.getElementById('camVideo');
+const camStatus = document.getElementById('camStatus');
+const camDot = document.getElementById('camDot');
+
+const GW = 160, GH = 120;          // 分析用低分辨率画布
+const SWIPE_MIN = 0.14;            // 归一化位移阈值
+const SWIPE_COOLDOWN = 650;        // 两次识别之间的冷却(ms)
+
+const gesture = {
+  on: false, token: 0, stream: null, raf: 0,
+  canvas: null, ctx: null,
+  bufA: null, bufB: null, cur: null,
+  samples: [], cooldownUntil: 0, flashUntil: 0,
+  lastAnalyze: 0, lastText: '', lastLevel: ''
+};
+
+function setCamStatus(text, level) {
+  if (gesture.lastText === text && gesture.lastLevel === level) return;
+  gesture.lastText = text;
+  gesture.lastLevel = level;
+  camStatus.textContent = text;
+  camDot.className = 'dot' + (level ? ' ' + level : '');
+}
+
+function updateGestureBtn() {
+  gestureBtn.textContent = gesture.on ? '手势控制：开' : '手势控制：关';
+  gestureBtn.classList.toggle('on', gesture.on);
+}
+
+/* 根据时间窗口内的运动轨迹判断方向（纯函数，便于测试） */
+function classifySwipe(samples) {
+  if (samples.length < 2) return null;
+  const a = samples[0], b = samples[samples.length - 1];
+  if (b.t - a.t < 90) return null;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) >= Math.abs(dy) * 1.25) {
+    return dx > 0 ? 'right' : 'left';
+  }
+  if (Math.abs(dy) >= SWIPE_MIN && Math.abs(dy) >= Math.abs(dx) * 1.25) {
+    return dy > 0 ? 'down' : 'up';
+  }
+  return null;
+}
+
+function flashGesture(dir, now) {
+  const label = { left: '向左', right: '向右', up: '向上', down: '向下' }[dir];
+  gesture.flashUntil = now + 700;
+  setCamStatus('已识别：' + label, 'active');
+}
+
+function analyzeFrame(now) {
+  if (!camVideo.videoWidth || camVideo.readyState < 2) return;
+  const ctx = gesture.ctx;
+  ctx.save();
+  ctx.scale(-1, 1);                       // 镜像，和预览保持一致
+  ctx.drawImage(camVideo, -GW, 0, GW, GH);
+  ctx.restore();
+
+  let data;
+  try { data = ctx.getImageData(0, 0, GW, GH).data; } catch (e) { return; }
+
+  const n = GW * GH;
+  const prev = gesture.cur;
+  const gray = prev === gesture.bufA ? gesture.bufB : gesture.bufA;
+  let skinCount = 0, motionCount = 0, mx = 0, my = 0;
+
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    const r = data[p], g = data[p + 1], b = data[p + 2];
+    const gv = (r * 299 + g * 587 + b * 114) / 1000;
+    gray[i] = gv;
+
+    // 肤色检测（RGB 经验规则）
+    if (!(r > 70 && g > 30 && b > 15 && r > g + 8 && r > b + 12 && r - Math.min(g, b) > 15)) continue;
+    skinCount++;
+    if (prev && Math.abs(gv - prev[i]) > 18) {
+      motionCount++;
+      mx += i % GW;
+      my += (i / GW) | 0;
+    }
+  }
+  gesture.cur = gray;
+
+  const ratio = skinCount / n;
+  const hasHand = ratio > 0.006;
+
+  const cutoff = now - 450;
+  while (gesture.samples.length && gesture.samples[0].t < cutoff) gesture.samples.shift();
+
+  if (prev && ratio > 0.004 && ratio < 0.55 && motionCount >= 35) {
+    gesture.samples.push({
+      x: (mx / motionCount) / GW,
+      y: (my / motionCount) / GH,
+      t: now
+    });
+  }
+
+  if (now > gesture.flashUntil) {
+    setCamStatus(
+      hasHand ? '识别中 · 手掌已就位' : '请将手掌放入画面中',
+      hasHand ? 'active' : 'ready'
+    );
+  }
+
+  if (now > gesture.cooldownUntil) {
+    const dir = classifySwipe(gesture.samples);
+    if (dir) {
+      gesture.samples.length = 0;
+      gesture.cooldownUntil = now + SWIPE_COOLDOWN;
+      move(dir);
+      flashGesture(dir, now);
+    }
+  }
+}
+
+function startGestureLoop() {
+  const tick = now => {
+    if (!gesture.on) return;
+    gesture.raf = requestAnimationFrame(tick);
+    if (now - gesture.lastAnalyze < 45) return;   // 约 20fps
+    gesture.lastAnalyze = now;
+    analyzeFrame(now);
+  };
+  gesture.raf = requestAnimationFrame(tick);
+}
+
+function releaseStream() {
+  if (gesture.stream) {
+    gesture.stream.getTracks().forEach(t => t.stop());
+    gesture.stream = null;
+  }
+  camVideo.srcObject = null;
+}
+
+async function enableGesture() {
+  if (gesture.on) return;
+  gesture.on = true;
+  updateGestureBtn();
+  camPanel.hidden = false;
+  gesture.samples = [];
+  gesture.cooldownUntil = 0;
+  gesture.cur = null;
+  setCamStatus('正在请求摄像头权限…', 'starting');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    failGesture('当前环境不支持摄像头（可尝试用本地服务器打开）');
+    return;
+  }
+
+  const token = ++gesture.token;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }
+    });
+    if (token !== gesture.token || !gesture.on) {
+      stream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    gesture.stream = stream;
+    camVideo.srcObject = stream;
+    await camVideo.play();
+    if (token !== gesture.token || !gesture.on) return;
+
+    if (!gesture.canvas) {
+      gesture.canvas = document.createElement('canvas');
+      gesture.canvas.width = GW;
+      gesture.canvas.height = GH;
+      gesture.ctx = gesture.canvas.getContext('2d', { willReadFrequently: true });
+      gesture.bufA = new Uint8ClampedArray(GW * GH);
+      gesture.bufB = new Uint8ClampedArray(GW * GH);
+    }
+    gesture.cur = null;
+    setCamStatus('请将手掌放入画面中', 'ready');
+    startGestureLoop();
+  } catch (err) {
+    if (token !== gesture.token) return;
+    const name = err && err.name;
+    const msg = name === 'NotAllowedError' || name === 'SecurityError'
+      ? '摄像头权限被拒绝，请在浏览器地址栏允许访问'
+      : name === 'NotFoundError' || name === 'OverconstrainedError'
+        ? '未找到可用的摄像头'
+        : '摄像头启动失败：' + (err && err.message ? err.message : '未知错误');
+    failGesture(msg);
+  }
+}
+
+function failGesture(msg) {
+  gesture.on = false;
+  updateGestureBtn();
+  releaseStream();
+  cancelAnimationFrame(gesture.raf);
+  gesture.raf = 0;
+  setCamStatus(msg, 'error');
+  const token = gesture.token;
+  setTimeout(() => {
+    if (gesture.token === token && !gesture.on) camPanel.hidden = true;
+  }, 5000);
+}
+
+function disableGesture() {
+  gesture.on = false;
+  gesture.token++;
+  updateGestureBtn();
+  cancelAnimationFrame(gesture.raf);
+  gesture.raf = 0;
+  releaseStream();
+  camPanel.hidden = true;
+  gesture.samples = [];
+  gesture.cur = null;
+  gesture.lastText = '';
+  gesture.lastLevel = '';
+  setCamStatus('', '');
+}
+
+gestureBtn.addEventListener('click', () => {
+  if (gesture.on) disableGesture();
+  else enableGesture();
+});
+
+/* ---------- 启动 ---------- */
+const bgEl = document.getElementById('bg');
+for (let i = 0; i < SIZE * SIZE; i++) bgEl.appendChild(document.createElement('i'));
+
+newGame();
+</script>
+</body>
+</html>
