@@ -2,7 +2,7 @@
 
 用原生 HTML + Canvas 写的「跳一跳」小游戏，**单文件、零依赖、离线可玩**，桌面和手机都能跑。
 
-**在线直接玩：<https://9178-lgtm.github.io/One-piece/>**（GitHub Pages 从仓库根目录发布，手机也能开）
+**在线试玩：<https://9178-lgtm.github.io/One-piece/play.html>**　|　项目介绍页：<https://9178-lgtm.github.io/One-piece/>
 
 ## 玩法
 
@@ -14,7 +14,7 @@
 
 ## 怎么运行
 
-仓库根目录的 [index.html](./index.html) 就是游戏本体，下载下来双击即可运行；也可以把下面的代码另存为 `jump-jump.html`，效果完全一样。
+仓库里的 [play.html](./play.html) 就是游戏本体，下载下来双击即可运行；也可以把下面的代码另存为 `jump-jump.html`，效果完全一样。
 
 ## 实现要点
 
@@ -26,6 +26,18 @@
 - **反馈**：蓄力压扁 + 脚下光环 + 力度条，落地回弹、完美命中粒子、镜头轻微震动
 - **音效**：WebAudio 实时合成，无任何音频文件
 - **存档**：最高分写入 localStorage
+
+## 目录结构
+
+```
+One-piece/
+├── index.html       # 项目介绍页（GitHub Pages 首页，纯静态）
+├── play.html        # 游戏本体，单文件即可运行
+├── README.md        # 本文件
+├── LICENSE          # MIT 许可证
+├── .gitignore       # 仓库级忽略规则
+└── 2048_hand/       # 早期另一个小项目（2048 手势版），已不参与本站发布
+```
 
 ## 完整代码
 
