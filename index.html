@@ -256,17 +256,19 @@ footer a:hover{color:var(--ink); text-decoration:underline}
 
         <!-- 小人 -->
         <ellipse class="char-shadow" cx="-60" cy="300" rx="17" ry="6" fill="#0d1526" opacity=".20"/>
-        <g class="char" transform="translate(-60,300)">
-          <path d="M-13,0 C-15,-14 -12,-28 -8,-36 L8,-36 C12,-28 15,-14 13,0 C6,3.5 -6,3.5 -13,0 Z" fill="url(#bodyG)"/>
-          <ellipse cx="0" cy="-36" rx="5.4" ry="2.4" fill="rgba(150,170,205,.6)"/>
-          <circle cx="0" cy="-47" r="11" fill="url(#headG)"/>
-          <circle cx="-3.6" cy="-50.6" r="3.1" fill="rgba(255,255,255,.5)"/>
+        <g transform="translate(-60,300)">
+          <g class="char">
+            <path d="M-13,0 C-15,-14 -12,-28 -8,-36 L8,-36 C12,-28 15,-14 13,0 C6,3.5 -6,3.5 -13,0 Z" fill="url(#bodyG)"/>
+            <ellipse cx="0" cy="-36" rx="5.4" ry="2.4" fill="rgba(150,170,205,.6)"/>
+            <circle cx="0" cy="-47" r="11" fill="url(#headG)"/>
+            <circle cx="-3.6" cy="-50.6" r="3.1" fill="rgba(255,255,255,.5)"/>
+          </g>
         </g>
 
         <!-- 完美提示 -->
         <g class="badge">
-          <rect x="-38" y="196" width="96" height="30" rx="15" fill="rgba(255,255,255,.92)"/>
-          <text x="10" y="216" text-anchor="middle" font-size="14" font-weight="800" fill="#f4794f" font-family="ui-sans-serif,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">完美 +2</text>
+          <rect x="-108" y="184" width="96" height="30" rx="15" fill="rgba(255,255,255,.94)"/>
+          <text x="-60" y="204" text-anchor="middle" font-size="14" font-weight="800" fill="#f4794f" font-family="ui-sans-serif,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">完美 +2</text>
         </g>
       </svg>
     </div>
