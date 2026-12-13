@@ -4,354 +4,385 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>跳一跳 · 按住空格蓄力的小游戏</title>
-<meta name="description" content="一个 33KB 的单文件「跳一跳」小游戏：按住空格蓄力、松开起跳，等距 2.5D 视角，零依赖、离线可玩，手机也支持。">
+<meta name="description" content="一个 33KB 的单文件「跳一跳」：按住空格蓄力、松开起跳，等距 2.5D 视角，零依赖、离线可玩，手机也支持。">
+<meta name="theme-color" content="#05070c">
 <meta property="og:title" content="跳一跳 · 按住空格蓄力的小游戏">
 <meta property="og:description" content="按住空格蓄力，松开起跳。等距 2.5D、完美落点加分，全部塞进一个 HTML 文件。">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%235fe3b0'/%3E%3Ccircle cx='32' cy='24' r='9' fill='%232c3950'/%3E%3Cpath d='M22 54c0-11 4-16 10-16s10 5 10 16z' fill='%232c3950'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2346e6b0'/%3E%3Ccircle cx='32' cy='23' r='9' fill='%23050810'/%3E%3Cpath d='M22 54c0-12 4-17 10-17s10 5 10 17z' fill='%23050810'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js');</script>
 <style>
 :root{
-  --ink:#2c3950; --muted:#6c7d99; --faint:#93a2b8;
-  --accent:#f4794f; --mint:#3fc9a2;
-  --line:rgba(120,145,180,.20);
-  --card:rgba(255,255,255,.72);
+  --bg:#05070c;
+  --ink:#e9eefb;
+  --dim:#93a3bd;
+  --faint:#5d6c85;
+  --mint:#46e6b0;
+  --coral:#ff7a52;
+  --violet:#8b7bff;
+  --line:rgba(255,255,255,.08);
+  --glass:rgba(255,255,255,.035);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
 body{
-  margin:0; min-height:100dvh; color:var(--ink);
+  margin:0; min-height:100dvh; color:var(--ink); background:var(--bg);
   font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  background:
-    radial-gradient(900px 620px at 18% -12%, rgba(255,255,255,.95), transparent 62%),
-    radial-gradient(760px 520px at 96% 4%, rgba(120,200,255,.22), transparent 62%),
-    linear-gradient(180deg,#f3f8fd 0%,#dce9f8 55%,#c9dcf0 100%);
-  background-attachment:fixed;
-  -webkit-font-smoothing:antialiased;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
 }
-a{color:inherit}
-.wrap{width:min(1120px,92vw); margin:0 auto; padding:26px 0 56px}
 
-/* ================= nav ================= */
-.nav{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:52px}
-.brand{display:flex; align-items:center; gap:11px; font-weight:800; letter-spacing:-.3px; font-size:17px}
-.logo{
-  width:36px; height:36px; border-radius:10px;
-  background:linear-gradient(160deg,#7ef0c3,#3fc9a2);
-  box-shadow:0 10px 22px -10px rgba(63,201,162,.9);
-  display:grid; place-items:center;
+/* ---------- 背景层 ---------- */
+.bg{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+.grid{
+  position:absolute; inset:-1px;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+                   linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:72px 72px;
+  -webkit-mask-image:radial-gradient(circle at 50% 32%, #000 0%, rgba(0,0,0,.55) 42%, transparent 76%);
+  mask-image:radial-gradient(circle at 50% 32%, #000 0%, rgba(0,0,0,.55) 42%, transparent 76%);
 }
-.logo svg{display:block}
-.nav-links{display:flex; align-items:center; gap:20px; font-size:13.5px; color:var(--muted)}
-.nav-links a{text-decoration:none; transition:color .15s}
-.nav-links a:hover{color:var(--ink)}
+.orb{position:absolute; border-radius:50%; filter:blur(72px); opacity:.5}
+.orb.a{width:520px; height:520px; left:-120px; top:-140px; background:radial-gradient(circle,#1f6b57,transparent 68%); animation:drift 18s ease-in-out infinite}
+.orb.b{width:560px; height:560px; right:-160px; top:60px; background:radial-gradient(circle,#3a2f7a,transparent 68%); animation:drift 22s ease-in-out infinite reverse}
+.orb.c{width:460px; height:460px; left:26%; bottom:-220px; background:radial-gradient(circle,#7a3a2c,transparent 70%); animation:drift 26s ease-in-out infinite}
+@keyframes drift{
+  0%,100%{transform:translate3d(0,0,0) scale(1)}
+  50%{transform:translate3d(40px,-36px,0) scale(1.08)}
+}
+.spot{
+  position:fixed; left:0; top:0; width:560px; height:560px; margin:-280px 0 0 -280px;
+  border-radius:50%; pointer-events:none; z-index:1;
+  background:radial-gradient(circle, rgba(70,230,176,.10), rgba(70,230,176,0) 62%);
+  transform:translate3d(-999px,-999px,0);
+  transition:opacity .4s; opacity:0;
+}
+body.has-pointer .spot{opacity:1}
 
-/* ================= hero ================= */
-.hero{display:grid; grid-template-columns:1.02fr .98fr; gap:44px; align-items:center}
-.eyebrow{
-  display:inline-flex; align-items:center; gap:8px;
-  font-size:10.5px; letter-spacing:2.4px; color:#2f9e80;
-  border:1px solid rgba(63,201,162,.35); background:rgba(63,201,162,.10);
-  padding:6px 13px; border-radius:999px; margin-bottom:20px; font-weight:600;
+/* ---------- 导航 ---------- */
+.nav-wrap{position:sticky; top:0; z-index:40; padding:14px 0; transition:background .3s, backdrop-filter .3s, border-color .3s; border-bottom:1px solid transparent}
+.nav-wrap.stuck{background:rgba(5,7,12,.72); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-bottom-color:var(--line)}
+.wrap{width:min(1140px,92vw); margin:0 auto; position:relative; z-index:10}
+nav{display:flex; align-items:center; justify-content:space-between; gap:16px}
+.brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.02em; font-size:15.5px}
+.mark{
+  width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+  background:linear-gradient(150deg,#7bf3cb,#2fbf93); color:#04120d;
+  box-shadow:0 10px 26px -12px rgba(70,230,176,.9);
+  font-size:13px; font-weight:900;
 }
-.eyebrow i{width:6px; height:6px; border-radius:50%; background:var(--mint); animation:pulse 2.2s infinite}
+.links{display:flex; align-items:center; gap:22px; font-size:13px; color:var(--dim)}
+.links a{color:inherit; text-decoration:none; transition:color .16s}
+.links a:hover{color:var(--ink)}
+.links .ghost{padding:8px 15px; border:1px solid var(--line); border-radius:999px; transition:.18s}
+.links .ghost:hover{border-color:rgba(70,230,176,.5); color:var(--ink)}
+
+/* ---------- Hero ---------- */
+.hero{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.92fr); gap:56px; align-items:center; padding:64px 0 20px}
+.badge{
+  display:inline-flex; align-items:center; gap:9px; font-size:10.5px; font-weight:700;
+  letter-spacing:.24em; color:#7ef0c6; text-transform:uppercase;
+  border:1px solid rgba(70,230,176,.28); background:rgba(70,230,176,.07);
+  padding:7px 14px; border-radius:999px;
+}
+.badge i{width:6px; height:6px; border-radius:50%; background:var(--mint); box-shadow:0 0 10px var(--mint); animation:blink 1.9s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
 h1{
-  margin:0; font-size:clamp(52px,8.4vw,92px); line-height:.92; letter-spacing:-4px; font-weight:800;
-  background:linear-gradient(170deg,#2c3950 18%,#4b6386 55%,#3fc9a2 130%);
+  margin:22px 0 0; font-size:clamp(62px,10.5vw,124px); line-height:.86; letter-spacing:-.055em; font-weight:900;
+  background:linear-gradient(105deg,#ffffff 8%,#9ff5d8 34%,#8fe4ff 52%,#b6a6ff 70%,#ffffff 96%);
+  background-size:220% 100%;
   -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:sheen 9s linear infinite;
+  filter:drop-shadow(0 18px 44px rgba(70,230,176,.16));
 }
-.sub{margin:20px 0 0; font-size:clamp(15px,1.55vw,17px); line-height:1.9; color:#5b6d88; max-width:33em}
-.sub b{color:var(--ink); font-weight:600}
-.cta{display:flex; flex-wrap:wrap; gap:12px; margin-top:30px}
+@keyframes sheen{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+.lead{margin:26px 0 0; font-size:clamp(14.5px,1.5vw,16.5px); line-height:1.9; color:var(--dim); max-width:31em}
+.lead b{color:var(--ink); font-weight:600}
+.cta{display:flex; flex-wrap:wrap; gap:12px; margin-top:34px}
 .btn{
-  display:inline-flex; align-items:center; gap:9px; text-decoration:none;
-  border-radius:13px; padding:14px 24px; font-size:14.5px; font-weight:700; letter-spacing:.3px;
-  transition:transform .12s, box-shadow .18s, background .18s;
+  display:inline-flex; align-items:center; gap:9px; text-decoration:none; border-radius:13px;
+  padding:14px 24px; font-size:14.5px; font-weight:800; letter-spacing:.01em;
+  transition:transform .16s, box-shadow .2s, background .2s, border-color .2s;
 }
-.btn-primary{
-  color:#fff; background:linear-gradient(160deg,#ff9066,#f4794f);
-  box-shadow:0 16px 30px -16px rgba(244,121,79,.95);
-}
-.btn-primary:hover{transform:translateY(-2px); box-shadow:0 22px 38px -18px rgba(244,121,79,1)}
-.btn-ghost{color:var(--ink); background:rgba(255,255,255,.75); border:1px solid var(--line)}
-.btn-ghost:hover{background:#fff; transform:translateY(-2px)}
-.stats{display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:26px; font-size:12.5px; color:var(--faint); letter-spacing:.4px}
-.stats b{color:var(--ink); font-weight:700}
+.btn-main{color:#04120d; background:linear-gradient(150deg,#8bf7d1,#3fdcab); box-shadow:0 20px 44px -22px rgba(70,230,176,.95)}
+.btn-main:hover{transform:translateY(-2px); box-shadow:0 26px 54px -22px rgba(70,230,176,1)}
+.btn-line{color:var(--ink); border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.03)}
+.btn-line:hover{background:rgba(255,255,255,.07); transform:translateY(-2px)}
+.meta{display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:30px; font-size:11.5px; letter-spacing:.16em; color:var(--faint); text-transform:uppercase}
+.meta span{display:inline-flex; align-items:center; gap:7px}
+.meta i{width:4px; height:4px; border-radius:50%; background:currentColor; opacity:.6}
 
-/* ================= art ================= */
-.art{width:100%; height:auto; overflow:visible}
-.char{transform-box:fill-box; transform-origin:50% 100%; animation:hop 2.8s cubic-bezier(.33,.66,.4,1) infinite}
-.char-shadow{animation:shadowPulse 2.8s cubic-bezier(.33,.66,.4,1) infinite; transform-box:fill-box; transform-origin:center}
-.badge{animation:badgeFloat 3.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center}
-.blk-a{animation:bob 5s ease-in-out infinite; transform-box:fill-box; transform-origin:center}
-.blk-b{animation:bob 5s ease-in-out infinite .8s; transform-box:fill-box; transform-origin:center}
+/* ---------- 实时演示 ---------- */
+.demo-wrap{position:relative; perspective:1200px}
+.demo{
+  display:block; text-decoration:none; border-radius:22px; padding:9px;
+  background:linear-gradient(150deg, rgba(70,230,176,.55), rgba(139,123,255,.35) 45%, rgba(255,122,82,.45));
+  box-shadow:0 50px 100px -60px rgba(70,230,176,.65), 0 0 0 1px rgba(255,255,255,.05) inset;
+  animation:floaty 8s ease-in-out infinite;
+}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.demo-inner{border-radius:15px; overflow:hidden; background:#0a0f18; position:relative; border:1px solid rgba(0,0,0,.5)}
+.bar{display:flex; align-items:center; gap:7px; padding:9px 13px; background:rgba(255,255,255,.05); border-bottom:1px solid rgba(255,255,255,.07)}
+.bar .d{width:9px; height:9px; border-radius:50%}
+.bar .d:nth-child(1){background:#ff5f57}
+.bar .d:nth-child(2){background:#febc2e}
+.bar .d:nth-child(3){background:#28c840}
+.bar .u{margin-left:10px; font-size:10.5px; color:var(--faint); letter-spacing:.04em; font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.demo iframe{display:block; width:100%; height:clamp(250px,28vw,360px); border:0; background:#dce8f6; pointer-events:none}
+.live{
+  position:absolute; top:-13px; left:22px; z-index:3;
+  display:inline-flex; align-items:center; gap:7px;
+  font-size:10px; font-weight:800; letter-spacing:.2em; color:#04120d;
+  background:linear-gradient(150deg,#8bf7d1,#3fdcab); padding:6px 12px; border-radius:999px;
+  box-shadow:0 12px 26px -14px rgba(70,230,176,.9);
+}
+.live i{width:6px; height:6px; border-radius:50%; background:#04120d; animation:blink 1.4s infinite}
+.demo-hint{margin-top:14px; text-align:center; font-size:11.5px; color:var(--faint); letter-spacing:.06em}
 
-@keyframes hop{
-  0%,18%   {transform:translateY(0) scaleY(1)}
-  40%,58%  {transform:translateY(-20px) scaleY(1.03)}
-  72%      {transform:translateY(0) scaleY(.93)}
-  80%      {transform:translateY(0) scaleY(1)}
-  100%     {transform:translateY(0) scaleY(1)}
-}
-@keyframes shadowPulse{
-  0%,18%{transform:scale(1); opacity:.20}
-  40%,58%{transform:scale(.72); opacity:.10}
-  72%{transform:scale(1.06); opacity:.22}
-  80%,100%{transform:scale(1); opacity:.20}
-}
-@keyframes badgeFloat{
-  0%,100%{transform:translateY(0); opacity:.9}
-  50%{transform:translateY(-8px); opacity:1}
-}
-@keyframes bob{
-  0%,100%{transform:translateY(0)}
-  50%{transform:translateY(-5px)}
-}
-@keyframes pulse{
-  0%,100%{opacity:1; transform:scale(1)}
-  50%{opacity:.35; transform:scale(.8)}
-}
+/* ---------- 跑马灯 ---------- */
+.marquee{margin:86px 0 0; overflow:hidden; border-block:1px solid var(--line);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.track{display:flex; width:max-content; animation:slide 32s linear infinite}
+.track span{display:flex; gap:44px; padding:15px 22px 15px 0; font-size:11px; letter-spacing:.3em; color:rgba(233,238,251,.34); text-transform:uppercase; white-space:nowrap}
+.track span::after{content:"◆"; color:rgba(70,230,176,.5); font-size:8px; align-self:center}
+@keyframes slide{to{transform:translateX(-50%)}}
 
-/* ================= sections ================= */
-section{margin-top:84px}
-.sec-head{display:flex; align-items:baseline; gap:14px; margin-bottom:26px}
-.sec-head h2{margin:0; font-size:clamp(22px,3vw,28px); letter-spacing:-.6px; font-weight:800}
-.sec-head span{font-size:10.5px; letter-spacing:2.4px; color:var(--faint); font-weight:600}
-
-.features{display:grid; grid-template-columns:repeat(auto-fit,minmax(232px,1fr)); gap:16px}
+/* ---------- 区块 ---------- */
+section{padding-top:92px}
+.head{display:flex; align-items:baseline; gap:16px; margin-bottom:30px}
+.head h2{margin:0; font-size:clamp(24px,3.4vw,34px); letter-spacing:-.03em; font-weight:800}
+.head em{font-style:normal; font-size:10.5px; letter-spacing:.3em; color:var(--faint); text-transform:uppercase}
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(238px,1fr)); gap:14px}
 .card{
-  background:var(--card); border:1px solid rgba(255,255,255,.9); border-radius:20px;
-  padding:24px 22px; box-shadow:0 18px 40px -30px rgba(48,78,130,.55);
-  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
-  transition:transform .18s, box-shadow .18s;
+  position:relative; padding:26px 24px 28px; border-radius:18px;
+  background:var(--glass); border:1px solid var(--line);
+  transition:transform .22s, border-color .22s, background .22s;
+  overflow:hidden;
 }
-.card:hover{transform:translateY(-3px); box-shadow:0 26px 50px -30px rgba(48,78,130,.6)}
-.icon{
-  width:38px; height:38px; border-radius:11px; display:grid; place-items:center; margin-bottom:15px;
-  background:rgba(63,201,162,.14); color:#2f9e80;
+.card::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; opacity:0; transition:opacity .25s;
+  background:radial-gradient(320px 160px at 20% 0%, rgba(70,230,176,.12), transparent 70%);
+  pointer-events:none;
 }
-.icon.warm{background:rgba(244,121,79,.14); color:#e2683f}
-.icon.blue{background:rgba(90,140,240,.14); color:#4d78d6}
-.icon.violet{background:rgba(160,110,240,.14); color:#8a63d2}
-.card h3{margin:0 0 8px; font-size:15px; letter-spacing:-.2px}
-.card p{margin:0; font-size:13.2px; line-height:1.85; color:#6b7c98}
+.card:hover{transform:translateY(-4px); border-color:rgba(70,230,176,.34); background:rgba(255,255,255,.055)}
+.card:hover::after{opacity:1}
+.card .n{font-size:10.5px; letter-spacing:.26em; color:rgba(233,238,251,.26); margin-bottom:16px; font-weight:700}
+.card h3{margin:0 0 10px; font-size:15.5px; letter-spacing:-.01em}
+.card p{margin:0; font-size:13px; line-height:1.85; color:var(--dim)}
 
-.shot{margin:0; border-radius:22px; overflow:hidden; background:#eaf2fb;
-  border:1px solid rgba(255,255,255,.95); box-shadow:0 34px 64px -44px rgba(48,78,130,.85)}
-.shot img{display:block; width:100%; height:auto}
-.shot figcaption{padding:14px 22px; font-size:12.5px; color:#7c8ca8; letter-spacing:.2px;
-  background:rgba(255,255,255,.86); border-top:1px solid var(--line)}
-
-.flow{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px}
-.step{background:var(--card); border:1px solid rgba(255,255,255,.9); border-radius:18px; padding:22px;
-  box-shadow:0 18px 40px -32px rgba(48,78,130,.5)}
-.step .n{font-size:11px; letter-spacing:2px; color:var(--faint); font-weight:700; margin-bottom:10px}
-.step h4{margin:0 0 8px; font-size:15px}
-.step p{margin:0; font-size:13px; line-height:1.8; color:#6b7c98}
+.steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px}
+.step{position:relative; padding:28px 24px; border-radius:18px; background:var(--glass); border:1px solid var(--line)}
+.step .big{position:absolute; right:20px; top:8px; font-size:64px; font-weight:900; letter-spacing:-.06em; color:rgba(255,255,255,.045); line-height:1}
+.step h4{margin:0 0 9px; font-size:15px}
+.step p{margin:0; font-size:13px; line-height:1.85; color:var(--dim)}
 kbd{
   display:inline-block; padding:2px 8px; margin:0 1px; border-radius:6px;
-  background:#fff; border:1px solid var(--line); box-shadow:0 2px 0 rgba(130,150,180,.22);
-  font-family:inherit; font-size:12px; color:#41506b;
+  background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
+  font-family:inherit; font-size:12px; color:#dbe6f8;
 }
 
-footer{
-  margin-top:88px; padding-top:26px; border-top:1px solid var(--line);
-  display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between;
-  font-size:12.5px; color:var(--faint);
-}
-footer a{color:var(--muted); text-decoration:none}
-footer a:hover{color:var(--ink); text-decoration:underline}
+footer{margin-top:96px; padding:30px 0 56px; border-top:1px solid var(--line);
+  display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center;
+  font-size:12.5px; color:var(--faint)}
+footer a{color:var(--dim); text-decoration:none; transition:color .15s}
+footer a:hover{color:var(--ink)}
+footer .fl{display:flex; gap:18px; flex-wrap:wrap}
 
-/* ================= responsive ================= */
-@media (max-width:900px){
-  .hero{grid-template-columns:1fr; gap:8px}
-  .art{max-width:460px; margin:0 auto; order:-1}
-  .nav{margin-bottom:34px}
-  section{margin-top:64px}
+/* ---------- 入场动画 ---------- */
+.js .reveal{opacity:0; transform:translateY(20px); transition:opacity .8s cubic-bezier(.2,.7,.3,1), transform .8s cubic-bezier(.2,.7,.3,1)}
+.js .reveal.in{opacity:1; transform:none}
+.d1{transition-delay:.08s} .d2{transition-delay:.16s} .d3{transition-delay:.24s}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important}
+  .js .reveal{opacity:1; transform:none}
 }
-@media (max-width:520px){
-  .wrap{padding:18px 0 44px}
-  h1{letter-spacing:-2px}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:940px){
+  .hero{grid-template-columns:1fr; gap:40px; padding-top:36px}
+  .demo-wrap{order:-1; max-width:560px; width:100%; margin:0 auto}
+  .demo iframe{height:clamp(240px,52vw,330px)}
+  section{padding-top:70px}
+  .marquee{margin-top:60px}
+}
+@media (max-width:560px){
+  .links a:not(.ghost){display:none}
+  h1{font-size:clamp(58px,17vw,92px)}
   .btn{padding:13px 18px; font-size:14px}
-  .nav-links{gap:14px; font-size:12.5px}
+  .head h2{font-size:24px}
 }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <nav class="nav">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z" fill="#2c3950"/>
-          <path d="M4 7.5v9L12 21v-9L4 7.5z" fill="#2c3950" opacity=".55"/>
-          <path d="M20 7.5v9L12 21v-9l8-4.5z" fill="#2c3950" opacity=".8"/>
-        </svg>
-      </span>
-      跳一跳
-    </div>
-    <div class="nav-links">
-      <a href="play.html">试玩</a>
-      <a href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/9178-LGTM/One-piece/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
-    </div>
-  </nav>
+<div class="bg">
+  <div class="grid"></div>
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+  <div class="orb c"></div>
+</div>
+<div class="spot" id="spot"></div>
 
-  <header class="hero">
-    <div>
-      <div class="eyebrow"><i></i>SINGLE FILE · 33 KB · ZERO DEPENDENCY</div>
+<div class="nav-wrap" id="navWrap">
+  <div class="wrap">
+    <nav>
+      <div class="brand"><span class="mark">跳</span>跳一跳</div>
+      <div class="links">
+        <a href="#features">特性</a>
+        <a href="#how">玩法</a>
+        <a class="ghost" href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <section class="hero" style="padding-bottom:0">
+    <div class="hero-copy">
+      <div class="badge"><i></i>SINGLE FILE · 33 KB · ZERO DEPENDENCY</div>
       <h1>跳一跳</h1>
-      <p class="sub">
+      <p class="lead">
         按住 <b>空格</b> 蓄力，松开起跳。等距 2.5D 视角、抛物线手感、完美落点加分——
         全部塞进一个 HTML 文件，没有构建、没有依赖，断网也能玩，手机也能玩。
       </p>
       <div class="cta">
-        <a class="btn btn-primary" href="play.html">
-          立即开玩
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6l6 6-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <a class="btn btn-main" href="play.html">
+          亲自上手
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6l6 6-6 6" stroke="#04120d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
-        <a class="btn btn-ghost" href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">
+        <a class="btn btn-line" href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.94.36.31.68.92.68 1.85l-.01 2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
           查看源码
         </a>
       </div>
-      <div class="stats">
-        <span><b>33 KB</b> 单文件</span>
-        <span><b>0</b> 依赖</span>
-        <span><b>60 FPS</b> Canvas</span>
-        <span><b>MIT</b> 开源</span>
+      <div class="meta">
+        <span><i></i>Canvas 2D</span>
+        <span><i></i>60 FPS</span>
+        <span><i></i>Web Audio</span>
+        <span><i></i>MIT</span>
       </div>
     </div>
 
-    <div>
-      <svg class="art" viewBox="-200 120 440 330" role="img" aria-label="等距方块与等待起跳的小人">
-        <defs>
-          <linearGradient id="topA" x1="0" y1="0" x2=".6" y2="1">
-            <stop offset="0" stop-color="#fce3cd"/><stop offset="1" stop-color="#f6d0ae"/>
-          </linearGradient>
-          <linearGradient id="topB" x1="0" y1="0" x2=".6" y2="1">
-            <stop offset="0" stop-color="#c8f4e5"/><stop offset="1" stop-color="#a9e9d5"/>
-          </linearGradient>
-          <linearGradient id="bodyG" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#6a7ea8"/><stop offset=".55" stop-color="#3b4864"/><stop offset="1" stop-color="#1d2434"/>
-          </linearGradient>
-          <linearGradient id="headG" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#a9bcdf"/><stop offset=".5" stop-color="#7688ab"/><stop offset="1" stop-color="#3d4a66"/>
-          </linearGradient>
-        </defs>
-
-        <!-- 地面柔光 -->
-        <ellipse cx="20" cy="392" rx="190" ry="34" fill="rgba(58,96,150,.10)"/>
-        <ellipse cx="20" cy="392" rx="120" ry="20" fill="rgba(58,96,150,.08)"/>
-
-        <!-- 后面的目标方块 -->
-        <g class="blk-a">
-          <polygon points="25,210 120,265 120,313 25,258" fill="#b9855a"/>
-          <polygon points="120,265 215,210 215,258 120,313" fill="#cfa073"/>
-          <polygon points="120,155 215,210 120,265 25,210" fill="url(#topA)"/>
-          <polygon points="120,155 215,210 120,265 25,210" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1" transform="translate(12,7) scale(.88)" transform-origin="120 210"/>
-          <ellipse cx="120" cy="210" rx="13" ry="6.5" fill="#fff" opacity=".55"/>
-        </g>
-
-        <!-- 当前方块 -->
-        <g class="blk-b">
-          <polygon points="-155,300 -60,355 -60,403 -155,348" fill="#4e9a84"/>
-          <polygon points="-60,355 35,300 35,348 -60,403" fill="#6ec9b0"/>
-          <polygon points="-60,245 35,300 -60,355 -155,300" fill="url(#topB)"/>
-        </g>
-
-        <!-- 小人 -->
-        <ellipse class="char-shadow" cx="-60" cy="300" rx="17" ry="6" fill="#0d1526" opacity=".20"/>
-        <g transform="translate(-60,300)">
-          <g class="char">
-            <path d="M-13,0 C-15,-14 -12,-28 -8,-36 L8,-36 C12,-28 15,-14 13,0 C6,3.5 -6,3.5 -13,0 Z" fill="url(#bodyG)"/>
-            <ellipse cx="0" cy="-36" rx="5.4" ry="2.4" fill="rgba(150,170,205,.6)"/>
-            <circle cx="0" cy="-47" r="11" fill="url(#headG)"/>
-            <circle cx="-3.6" cy="-50.6" r="3.1" fill="rgba(255,255,255,.5)"/>
-          </g>
-        </g>
-
-        <!-- 完美提示 -->
-        <g class="badge">
-          <rect x="-108" y="184" width="96" height="30" rx="15" fill="rgba(255,255,255,.94)"/>
-          <text x="-60" y="204" text-anchor="middle" font-size="14" font-weight="800" fill="#f4794f" font-family="ui-sans-serif,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">完美 +2</text>
-        </g>
-      </svg>
-    </div>
-  </header>
-
-  <section>
-    <div class="sec-head"><h2>为什么好玩</h2><span>FEATURES</span></div>
-    <div class="features">
-      <div class="card">
-        <div class="icon">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3v6M12 15v6M3 12h6M15 12h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <div class="demo-wrap">
+      <a class="demo" href="play.html" aria-label="打开跳一跳">
+        <span class="live"><i></i>LIVE</span>
+        <div class="demo-inner">
+          <div class="bar">
+            <span class="d"></span><span class="d"></span><span class="d"></span>
+            <span class="u">9178-lgtm.github.io/One-piece/play.html</span>
+          </div>
+          <iframe src="play.html?demo=1" title="跳一跳自动演示" scrolling="no" tabindex="-1" loading="lazy"></iframe>
         </div>
+      </a>
+      <div class="demo-hint">这不是录屏，是真的游戏在跑 · 点它开始玩</div>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="track">
+      <span>ISOMETRIC CUBES</span><span>CANVAS 2D</span><span>PARABOLIC ARC</span><span>ZERO DEPENDENCY</span><span>60 FPS</span><span>MOBILE READY</span><span>OFFLINE PLAYABLE</span><span>MIT LICENSE</span>
+      <span>ISOMETRIC CUBES</span><span>CANVAS 2D</span><span>PARABOLIC ARC</span><span>ZERO DEPENDENCY</span><span>60 FPS</span><span>MOBILE READY</span><span>OFFLINE PLAYABLE</span><span>MIT LICENSE</span>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="head reveal"><h2>凭什么好玩</h2><em>FEATURES</em></div>
+    <div class="cards">
+      <div class="card reveal d1">
+        <div class="n">01 / FEEL</div>
         <h3>蓄力手感</h3>
-        <p>按住越久跳得越远。角色会压扁、脚下亮起光圈、底部力度条同步增长，松手的瞬间就是判断力的全部。</p>
+        <p>按住越久跳得越远。角色压扁、脚下亮起光圈、底部力度条同步增长，松手那一瞬就是全部判断。</p>
       </div>
-      <div class="card">
-        <div class="icon blue">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 8v8l9 5 9-5V8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" opacity=".55"/></svg>
-        </div>
+      <div class="card reveal d2">
+        <div class="n">02 / DEPTH</div>
         <h3>等距 2.5D</h3>
-        <p>30° 等距投影，方块用顶、左、右三个面拼出体积；相机永远盯着「当前 + 下一个」的中点缓动，旧方块渐隐。</p>
+        <p>30° 等距投影，方块用顶、左、右三个面拼出体积；相机锁定「当前 + 下一个」的中点缓动，旧方块渐隐。</p>
       </div>
-      <div class="card">
-        <div class="icon warm">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        </div>
+      <div class="card reveal d3">
+        <div class="n">03 / PERFECT</div>
         <h3>完美落点</h3>
-        <p>落在方块正中心额外 +1 分，粒子炸开、飘出「完美 +2」，镜头还会轻轻震一下。</p>
+        <p>踩中正中心额外 +1 分，粒子炸开、飘出「完美 +2」，镜头还会轻轻震一下。</p>
       </div>
-      <div class="card">
-        <div class="icon violet">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="7" y="2.5" width="10" height="19" rx="2.6" stroke="currentColor" stroke-width="2"/><path d="M11 18.5h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </div>
+      <div class="card reveal">
+        <div class="n">04 / MOBILE</div>
         <h3>手机可玩</h3>
-        <p>按住屏幕蓄力、松开起跳。分辨率自适应，横竖屏都能跑，最高分存在本地，刷新不丢。</p>
+        <p>按住屏幕蓄力、松开起跳。分辨率自适应，横竖屏都能跑，最高分存本地，刷新不丢。</p>
       </div>
     </div>
   </section>
 
-  <section>
-    <div class="sec-head"><h2>游戏画面</h2><span>SCREENSHOT</span></div>
-    <figure class="shot">
-      <img src="assets/screenshot.png" alt="跳一跳游戏画面：等距方块、角色蓄力与底部力度条" loading="lazy" width="1280" height="720">
-      <figcaption>蓄力中：角色压扁、脚下亮起光圈，底部力度条同步增长；落在方块正中心会飘出「完美 +2」。</figcaption>
-    </figure>
-  </section>
-
-  <section>
-    <div class="sec-head"><h2>怎么玩</h2><span>HOW TO PLAY</span></div>
-    <div class="flow">
-      <div class="step">
-        <div class="n">STEP 01</div>
+  <section id="how">
+    <div class="head reveal"><h2>三步上手</h2><em>HOW TO PLAY</em></div>
+    <div class="steps">
+      <div class="step reveal d1">
+        <div class="big">01</div>
         <h4>按住蓄力</h4>
         <p>电脑按住 <kbd>空格</kbd>，手机按住屏幕。蓄得越久，跳得越远。</p>
       </div>
-      <div class="step">
-        <div class="n">STEP 02</div>
+      <div class="step reveal d2">
+        <div class="big">02</div>
         <h4>松手起跳</h4>
         <p>松开的瞬间起跳，落点由蓄力长度决定。跳近跳远都会掉下去。</p>
       </div>
-      <div class="step">
-        <div class="n">STEP 03</div>
+      <div class="step reveal d3">
+        <div class="big">03</div>
         <h4>落在方块上</h4>
-        <p>踩中 +1 分，踩正中心 +2 分。棋盘会越来越远，看你能走多远。</p>
+        <p>踩中 +1 分，踩正中心 +2 分。方块会越来越远，看你能走多远。</p>
       </div>
     </div>
   </section>
 
   <footer>
-    <div>© 2026 9178-LGTM · 基于 <a href="https://github.com/9178-LGTM/One-piece/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> 开源</div>
-    <div>
-      <a href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">github.com/9178-LGTM/One-piece</a>
-      &nbsp;·&nbsp;
+    <div>© 2026 9178-LGTM · 基于 <a href="./LICENSE">MIT License</a> 开源</div>
+    <div class="fl">
       <a href="play.html">开始游戏</a>
+      <a href="https://github.com/9178-LGTM/One-piece" target="_blank" rel="noopener">github.com/9178-LGTM/One-piece</a>
     </div>
   </footer>
 
-</div>
+</main>
+
+<script>
+(function(){
+  // 毛玻璃导航
+  var nav = document.getElementById('navWrap');
+  var onScroll = function(){
+    if (window.scrollY > 12) nav.classList.add('stuck');
+    else nav.classList.remove('stuck');
+  };
+  window.addEventListener('scroll', onScroll, { passive:true });
+  onScroll();
+
+  // 鼠标跟随光晕（仅精确指针设备）
+  var spot = document.getElementById('spot');
+  if (window.matchMedia('(pointer:fine)').matches){
+    document.body.classList.add('has-pointer');
+    var raf = null, mx = 0, my = 0;
+    window.addEventListener('mousemove', function(e){
+      mx = e.clientX; my = e.clientY;
+      if (raf) return;
+      raf = requestAnimationFrame(function(){
+        spot.style.transform = 'translate3d(' + mx + 'px,' + my + 'px,0)';
+        raf = null;
+      });
+    }, { passive:true });
+  }
+
+  // 滚动入场
+  var els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold:.12, rootMargin:'0px 0px -40px 0px' });
+    els.forEach(function(el){ io.observe(el); });
+  } else {
+    els.forEach(function(el){ el.classList.add('in'); });
+  }
+})();
+</script>
 </body>
 </html>
