@@ -1,4 +1,10 @@
-# macOS 系统垃圾
+# ============================================================
+# One-piece · 仓库通用忽略规则
+# 本仓库是两个「单文件 HTML」小游戏：2048 手势版 / 跳一跳
+# 没有构建步骤，下面规则主要防止系统垃圾与编辑器缓存被提交
+# ============================================================
+
+# ---------- 操作系统 ----------
 .DS_Store
 .DS_Store?
 ._*
@@ -8,18 +14,24 @@
 .AppleDouble
 .LSOverride
 Icon?
-*.swp
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-# 编辑器 / IDE
+# ---------- 编辑器 / IDE ----------
 .vscode/
+.vscode-test/
 .idea/
 *.iml
 *.sublime-project
 *.sublime-workspace
-.vscode-test/
 *.code-workspace
+*.swp
+*.swo
+*~
+.history/
 
-# 临时文件与日志
+# ---------- 临时文件 / 备份 / 日志 ----------
 *.log
 logs/
 *.tmp
@@ -27,11 +39,10 @@ logs/
 *.bak
 *.orig
 *.rej
-*~
 .cache/
 .tmp/
 
-# Node 相关产物
+# ---------- Node / 构建产物（本项目用不到，防止误提交） ----------
 node_modules/
 npm-debug.log*
 yarn-debug.log*
@@ -43,3 +54,7 @@ pnpm-debug.log*
 dist/
 build/
 coverage/
+
+# ---------- 本地环境变量 ----------
+.env
+.env.local

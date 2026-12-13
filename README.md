@@ -131,4 +131,4 @@ python3 -m http.server 8001
 
 ## License
 
-本项目基于 [MIT License](LICENSE) 开源，Copyright (c) 2025 Kaoyusiliao。
+本项目基于 [MIT License](LICENSE) 开源，Copyright (c) 2026 9178-LGTM。
